@@ -1,0 +1,3233 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: Auth
+    description: Browser and mobile authentication endpoints.
+  - name: Clients
+    description: Learner/client management (legacy — use Learners tag for new work).
+  - name: Learners
+    description: Learner management.
+  - name: LearnerNotes
+    description: Session notes scoped to a learner.
+  - name: Programs
+    description: ABA programs scoped to a learner.
+  - name: ITPImports
+    description: Review and commit de-identified structured ITP drafts.
+  - name: SessionNotes
+    description: Therapy session notes.
+  - name: Reports
+    description: Clinic-wide reporting.
+  - name: Appointments
+    description: Tenant-scoped learner appointments and recurring schedule management.
+paths:
+  /reports/session-notes:
+    get:
+      tags: [Reports]
+      operationId: getSessionNoteReport
+      summary: Report on session notes across the current organization (BCBA/admin only)
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - name: dateFrom
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: dateTo
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: learnerId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: rbtId
+          in: query
+          schema:
+            type: string
+            minLength: 1
+        - name: bcbaId
+          in: query
+          schema:
+            type: string
+            minLength: 1
+        - name: noteType
+          in: query
+          schema:
+            type: string
+            enum: [all, '97153', '97155', '97156', other]
+            default: all
+        - name: lateStatus
+          in: query
+          schema:
+            type: string
+            enum: [all, late, on_time, unknown]
+            default: all
+      responses:
+        '200':
+          description: Tenant-scoped session-note report and filter options.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionNoteReport'
+        '400':
+          description: Invalid filters, including a reversed date range.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: BCBA or organization-administrator access required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+
+  /itp-imports/preview:
+    post:
+      tags: [ITPImports]
+      operationId: previewItpImport
+      summary: Validate an ITP draft and preview tenant-scoped duplicate warnings (BCBA/admin only)
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItpImportDraft'
+      responses:
+        '200':
+          description: Preview generated without persisting the draft.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItpImportPreview'
+        '400':
+          description: Malformed or unconfirmed draft.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: BCBA/admin access required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+
+  /itp-imports/commit:
+    post:
+      tags: [ITPImports]
+      operationId: commitItpImport
+      summary: Transactionally commit approved programs from a reviewed ITP draft (BCBA/admin only)
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItpImportCommit'
+      responses:
+        '201':
+          description: Import committed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItpImportCommitResult'
+        '200':
+          description: Idempotent retry; original result returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItpImportCommitResult'
+        '400':
+          description: Malformed, unconfirmed, or invalid tenant references.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: BCBA/admin access required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /auth/user:
+    get:
+      tags: [Auth]
+      operationId: getCurrentAuthUser
+      summary: Get the currently authenticated user
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - $ref: '#/components/parameters/SessionCookie'
+      responses:
+        '200':
+          description: Auth status resolved successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUserEnvelope'
+
+  /login:
+    get:
+      tags: [Auth]
+      operationId: beginBrowserLogin
+      summary: Start the browser OIDC login flow
+      parameters:
+        - name: returnTo
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '302':
+          description: Redirect to the OIDC authorization endpoint.
+
+  /callback:
+    get:
+      tags: [Auth]
+      operationId: handleBrowserLoginCallback
+      summary: Complete the browser OIDC login flow
+      parameters:
+        - name: code
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: iss
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '302':
+          description: Redirect to the returnTo path on success or /api/login on failure.
+
+  /logout:
+    get:
+      tags: [Auth]
+      operationId: logoutBrowserSession
+      summary: Clear the session and begin OIDC logout
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - $ref: '#/components/parameters/SessionCookie'
+        - name: returnTo
+          in: query
+          required: false
+          schema:
+            type: string
+            default: /
+      responses:
+        '302':
+          description: Redirect to the OIDC provider logout URL.
+
+  /mobile-auth/token-exchange:
+    post:
+      tags: [Auth]
+      operationId: exchangeMobileAuthorizationCode
+      summary: Exchange a mobile OIDC code for a session token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MobileTokenExchangeRequest'
+      responses:
+        '200':
+          description: Session created successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MobileTokenExchangeSuccess'
+        '400':
+          description: Missing or invalid required fields.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Token did not contain usable claims.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: Token exchange failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+
+  /mobile-auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logoutMobileSession
+      summary: Delete a mobile session token
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+      responses:
+        '200':
+          description: Logout processed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogoutSuccess'
+
+  /clients:
+    get:
+      tags: [Clients]
+      operationId: listClients
+      summary: List all clients for the authenticated therapist
+      responses:
+        '200':
+          description: List of clients
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClientList'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+    post:
+      tags: [Clients]
+      operationId: createClient
+      summary: Create a new client
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateClientBody'
+      responses:
+        '201':
+          description: Client created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClientResponse'
+        '400':
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+
+  /clients/{id}:
+    get:
+      tags: [Clients]
+      operationId: getClient
+      summary: Get a single client
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Client found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClientResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+    patch:
+      tags: [Clients]
+      operationId: updateClient
+      summary: Update a client
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateClientBody'
+      responses:
+        '200':
+          description: Client updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClientResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+    delete:
+      tags: [Clients]
+      operationId: deleteClient
+      summary: Delete a client
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+
+  /clients/{clientId}/notes:
+    get:
+      tags: [SessionNotes]
+      operationId: listSessionNotes
+      summary: List all session notes for a client
+      parameters:
+        - name: clientId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: List of session notes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionNoteList'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+    post:
+      tags: [SessionNotes]
+      operationId: createSessionNote
+      summary: Create a session note
+      parameters:
+        - name: clientId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSessionNoteBody'
+      responses:
+        '201':
+          description: Note created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionNoteResponse'
+        '400':
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+
+  /learners:
+    get:
+      tags: [Learners]
+      operationId: listLearners
+      summary: List all learners visible to the authenticated user
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+      responses:
+        '200':
+          description: List of learners
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LearnerList'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+    post:
+      tags: [Learners]
+      operationId: createLearner
+      summary: Create a new learner (BCBA/admin only)
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateLearnerBody'
+      responses:
+        '201':
+          description: Learner created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LearnerResponse'
+        '400':
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+
+  /learners/{id}:
+    get:
+      tags: [Learners]
+      operationId: getLearner
+      summary: Get a single learner
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Learner found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LearnerResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+    patch:
+      tags: [Learners]
+      operationId: updateLearner
+      summary: Update a learner (BCBA/admin only)
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateLearnerBody'
+      responses:
+        '200':
+          description: Learner updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LearnerResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+    delete:
+      tags: [Learners]
+      operationId: deleteLearner
+      summary: Delete a learner (admin only)
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+
+  /learners/{learnerId}/notes:
+    get:
+      tags: [LearnerNotes]
+      operationId: listLearnerNotes
+      summary: List all session notes for a learner
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - name: learnerId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: List of session notes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LearnerNoteList'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+    post:
+      tags: [LearnerNotes]
+      operationId: createLearnerNote
+      summary: Create a session note for a learner
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - name: learnerId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateLearnerNoteBody'
+      responses:
+        '201':
+          description: Note created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LearnerNoteResponse'
+        '400':
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+
+  /learners/{learnerId}/notes/{noteId}/submit:
+    post:
+      tags: [LearnerNotes]
+      operationId: submitLearnerNote
+      summary: Submit a saved session note after documentation checks
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - name: learnerId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: noteId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                signature:
+                  type: [string, 'null']
+      responses:
+        '200':
+          description: Submitted session note
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LearnerNoteResponse'
+        '400':
+          description: Note cannot be submitted until BT/RBT program documentation is complete.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgramComplianceError'
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Note not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+
+  /learners/{learnerId}/authorizations:
+    get:
+      tags: [Authorizations]
+      operationId: listLearnerAuthorizations
+      summary: List all historical authorization periods for a learner
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - name: learnerId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: Authorization periods
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceAuthorizationList'
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    post:
+      tags: [Authorizations]
+      operationId: createLearnerAuthorization
+      summary: Create an authorization period
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - name: learnerId
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ServiceAuthorizationInput' }
+      responses:
+        '201':
+          description: Authorization created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ServiceAuthorizationResponse' }
+        '400':
+          description: Invalid input
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+
+  /authorizations/{authorizationId}:
+    patch:
+      tags: [Authorizations]
+      operationId: updateAuthorization
+      summary: Update or archive an authorization period
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - name: authorizationId
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ServiceAuthorizationUpdate' }
+      responses:
+        '200':
+          description: Authorization updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ServiceAuthorizationResponse' }
+        '400':
+          description: Invalid input
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+
+  /learners/{learnerId}/authorization-utilization:
+    get:
+      tags: [Authorizations]
+      operationId: getLearnerAuthorizationUtilization
+      summary: Get authorization utilization for one learner
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - name: learnerId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: Utilization
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LearnerAuthorizationUtilization' }
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+
+  /authorization-utilization:
+    get:
+      tags: [Authorizations]
+      operationId: getOrganizationAuthorizationUtilization
+      summary: Get authorization utilization for the dashboard
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+      responses:
+        '200':
+          description: Organization utilization by learner
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrganizationAuthorizationUtilization' }
+
+  /authorization-notifications/preferences:
+    get:
+      tags: [AuthorizationNotifications]
+      operationId: getAuthorizationNotificationPreferences
+      summary: Get the signed-in clinic manager's authorization notification preferences
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+      responses:
+        '200':
+          description: Notification preferences
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthorizationNotificationPreference' }
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '403':
+          description: Clinic managers only
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    put:
+      tags: [AuthorizationNotifications]
+      operationId: updateAuthorizationNotificationPreferences
+      summary: Update the signed-in clinic manager's authorization notification preferences
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AuthorizationNotificationPreferenceInput' }
+      responses:
+        '200':
+          description: Updated notification preferences
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthorizationNotificationPreference' }
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '400':
+          description: Invalid input
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '403':
+          description: Clinic managers only
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+
+  /authorization-notifications:
+    get:
+      tags: [AuthorizationNotifications]
+      operationId: getAuthorizationNotifications
+      summary: Refresh and list current urgent authorization risks for the signed-in clinic manager
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+      responses:
+        '200':
+          description: Current urgent authorization notifications
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthorizationNotificationFeed' }
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '403':
+          description: Clinic managers only
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+
+  /authorization-notifications/{notificationId}/read:
+    put:
+      tags: [AuthorizationNotifications]
+      operationId: markAuthorizationNotificationRead
+      summary: Mark one authorization notification as read
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - name: notificationId
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MarkAuthorizationNotificationReadInput' }
+      responses:
+        '200':
+          description: Updated notification
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthorizationNotification' }
+        '400':
+          description: Invalid notification identifier or body
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '403':
+          description: Clinic managers only
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '404':
+          description: Notification not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+
+  /authorization-notification-email-reconciliations:
+    get:
+      tags: [AuthorizationNotifications]
+      operationId: getAuthorizationNotificationEmailReconciliations
+      summary: List authorization emails that require operator reconciliation
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+      responses:
+        '200':
+          description: Unresolved email delivery reconciliation queue
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthorizationNotificationEmailReconciliationFeed' }
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '403':
+          description: Clinic managers only
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+
+  /authorization-notification-email-reconciliations/{outboxId}:
+    put:
+      tags: [AuthorizationNotifications]
+      operationId: reconcileAuthorizationNotificationEmail
+      summary: Record the verified outcome of an ambiguous authorization email attempt
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - name: outboxId
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReconcileAuthorizationNotificationEmailInput' }
+      responses:
+        '200':
+          description: Recorded reconciliation outcome
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthorizationNotificationEmailReconciliationResult' }
+        '400':
+          description: Invalid identifier or body
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '403':
+          description: Clinic managers only
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '404':
+          description: Reconciliation entry not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+
+  /appointments:
+    get:
+      tags: [Appointments]
+      operationId: listAppointments
+      summary: List appointments overlapping a time range
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - name: from
+          in: query
+          required: true
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          required: true
+          schema: { type: string, format: date-time }
+        - name: learnerId
+          in: query
+          schema: { type: integer, minimum: 1 }
+        - name: serviceTypes
+          in: query
+          description: Comma-separated service type filters.
+          schema: { type: string }
+      responses:
+        '200':
+          description: Appointments visible to the current user.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AppointmentList' }
+        '400':
+          description: Invalid time range or filter.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    post:
+      tags: [Appointments]
+      operationId: createAppointment
+      summary: Create a single or weekly set of appointments (manager only)
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateAppointmentInput' }
+      responses:
+        '201':
+          description: Created appointments.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AppointmentList' }
+        '400':
+          description: Invalid appointment or recurrence pattern.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '409':
+          description: Appointment conflict.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+
+  /appointments/{appointmentId}:
+    patch:
+      tags: [Appointments]
+      operationId: updateAppointment
+      summary: Update an appointment or a safe portion of its recurring series
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - name: appointmentId
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateAppointmentInput' }
+      responses:
+        '200':
+          description: Updated appointment.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AppointmentResponse' }
+        '400':
+          description: Invalid appointment update or scope.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '409':
+          description: Appointment conflict.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    delete:
+      tags: [Appointments]
+      operationId: deleteAppointment
+      summary: Delete an appointment or safe portion of its recurring series
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - name: appointmentId
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+        - name: scope
+          in: query
+          schema: { type: string, enum: [occurrence, future, series], default: occurrence }
+      responses:
+        '204':
+          description: Appointment deleted.
+        '400':
+          description: Invalid appointment or scope.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+
+  /learners/{learnerId}/appointments:
+    get:
+      tags: [Appointments]
+      operationId: listLearnerAppointments
+      summary: List appointments for a learner
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - name: learnerId
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+        - name: from
+          in: query
+          required: true
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          required: true
+          schema: { type: string, format: date-time }
+        - name: serviceTypes
+          in: query
+          description: Comma-separated service type filters.
+          schema: { type: string }
+      responses:
+        '200':
+          description: Learner appointments visible to the current user.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AppointmentList' }
+        '400':
+          description: Invalid time range or filter.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+
+  /appointment-reminders/preferences:
+    get:
+      tags: [Appointments]
+      operationId: getAppointmentReminderPreferences
+      summary: Get organization appointment email reminder preferences
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+      responses:
+        '200':
+          description: Current organization preference
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AppointmentReminderPreference' }
+        '403':
+          description: Clinic managers only
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+    put:
+      tags: [Appointments]
+      operationId: updateAppointmentReminderPreferences
+      summary: Update organization appointment email reminder preferences
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AppointmentReminderPreferenceInput' }
+      responses:
+        '200':
+          description: Updated preference
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AppointmentReminderPreference' }
+        '400':
+          description: Invalid preference
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '403':
+          description: Clinic managers only
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+
+  /appointment-reminders/deliveries:
+    get:
+      tags: [Appointments]
+      operationId: getAppointmentReminderDeliveries
+      summary: List appointment reminder email delivery status
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+      responses:
+        '200':
+          description: Recent delivery attempts
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AppointmentReminderDeliveryFeed' }
+        '403':
+          description: Clinic managers only
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+
+  /appointment-reminders/deliveries/{outboxId}/reconciliation:
+    put:
+      tags: [Appointments]
+      operationId: reconcileAppointmentReminderDelivery
+      summary: Reconcile an ambiguous appointment reminder provider outcome
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - name: outboxId
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReconcileAppointmentReminderDeliveryInput' }
+      responses:
+        '200':
+          description: Reconciliation recorded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AppointmentReminderReconciliationResult' }
+        '400':
+          description: Invalid reconciliation
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+        '404':
+          description: Delivery not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorEnvelope' }
+
+  /learners/{learnerId}/notes/{noteId}:
+    get:
+      tags: [LearnerNotes]
+      operationId: getLearnerNote
+      summary: Get a single session note
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - name: learnerId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: noteId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Note found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LearnerNoteResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+    patch:
+      tags: [LearnerNotes]
+      operationId: updateLearnerNote
+      summary: Update a session note
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - name: learnerId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: noteId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateLearnerNoteBody'
+      responses:
+        '200':
+          description: Note updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LearnerNoteResponse'
+        '400':
+          description: Invalid input or incomplete BT/RBT program documentation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgramComplianceError'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+    delete:
+      tags: [LearnerNotes]
+      operationId: deleteLearnerNote
+      summary: Delete a session note
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - name: learnerId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: noteId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+
+  /learners/{learnerId}/programs:
+    get:
+      tags: [Programs]
+      operationId: listLearnerPrograms
+      summary: List all ABA programs for a learner
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - name: learnerId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: List of programs
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProgramList'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+
+  /learners/{learnerId}/treatment-plans:
+    get:
+      tags: [TreatmentPlans]
+      operationId: listTreatmentPlans
+      summary: List all treatment plan versions for a learner
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - name: learnerId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: List of treatment plans (newest version first)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TreatmentPlanList'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+    post:
+      tags: [TreatmentPlans]
+      operationId: createTreatmentPlan
+      summary: Create a new treatment plan version (BCBA/admin only)
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - name: learnerId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTreatmentPlanBody'
+      responses:
+        '201':
+          description: Treatment plan created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TreatmentPlanResponse'
+        '400':
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+
+  /learners/{learnerId}/treatment-plans/{planId}:
+    get:
+      tags: [TreatmentPlans]
+      operationId: getTreatmentPlan
+      summary: Get a single treatment plan with objectives
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - name: learnerId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: planId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Treatment plan found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TreatmentPlanResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+    patch:
+      tags: [TreatmentPlans]
+      operationId: updateTreatmentPlan
+      summary: Update a treatment plan (BCBA/admin only)
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - name: learnerId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: planId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateTreatmentPlanBody'
+      responses:
+        '200':
+          description: Treatment plan updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TreatmentPlanResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+    delete:
+      tags: [TreatmentPlans]
+      operationId: deleteTreatmentPlan
+      summary: Delete a treatment plan (BCBA/admin only)
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - name: learnerId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: planId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+
+  /learners/{learnerId}/treatment-plans/{planId}/objectives:
+    post:
+      tags: [TreatmentPlans]
+      operationId: addTreatmentPlanObjective
+      summary: Add a short-term objective to a plan (BCBA/admin only)
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - name: learnerId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: planId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TreatmentPlanObjectiveBody'
+      responses:
+        '201':
+          description: Objective added
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TreatmentPlanObjectiveResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Plan not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+
+  /learners/{learnerId}/treatment-plans/{planId}/objectives/{objectiveId}:
+    patch:
+      tags: [TreatmentPlans]
+      operationId: updateTreatmentPlanObjective
+      summary: Update an objective (BCBA/admin only)
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - name: learnerId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: planId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: objectiveId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TreatmentPlanObjectiveBody'
+      responses:
+        '200':
+          description: Objective updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TreatmentPlanObjectiveResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+    delete:
+      tags: [TreatmentPlans]
+      operationId: deleteTreatmentPlanObjective
+      summary: Delete an objective (BCBA/admin only)
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - name: learnerId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: planId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: objectiveId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Access denied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+
+  /clients/{clientId}/notes/{noteId}:
+    get:
+      tags: [SessionNotes]
+      operationId: getSessionNote
+      summary: Get a single session note
+      parameters:
+        - name: clientId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: noteId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Note found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionNoteResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+    patch:
+      tags: [SessionNotes]
+      operationId: updateSessionNote
+      summary: Update a session note
+      parameters:
+        - name: clientId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: noteId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateSessionNoteBody'
+      responses:
+        '200':
+          description: Note updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionNoteResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+    delete:
+      tags: [SessionNotes]
+      operationId: deleteSessionNote
+      summary: Delete a session note
+      parameters:
+        - name: clientId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: noteId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+
+components:
+  parameters:
+    AuthorizationSessionHeader:
+      name: Authorization
+      in: header
+      required: false
+      description: Opaque session token — Bearer <sid>.
+      schema:
+        type: string
+    SessionCookie:
+      name: sid
+      in: cookie
+      required: false
+      description: Browser session cookie.
+      schema:
+        type: string
+
+  schemas:
+    ItpLearnerConfirmations:
+      type: object
+      additionalProperties: false
+      required: [identity, dateOfBirth, diagnosis, assignedBcba]
+      properties:
+        identity: { type: boolean, const: true }
+        dateOfBirth: { type: boolean, const: true }
+        diagnosis: { type: boolean, const: true }
+        assignedBcba: { type: boolean, const: true }
+
+    ItpImportLearner:
+      oneOf:
+        - $ref: '#/components/schemas/ItpImportExistingLearner'
+        - $ref: '#/components/schemas/ItpImportNewLearner'
+
+    ItpImportExistingLearner:
+      type: object
+      additionalProperties: false
+      required: [mode, learnerId, name, dateOfBirth, diagnosis, assignedBcbaUserId, confirmations]
+      properties:
+        mode:
+          type: string
+          const: existing
+        learnerId:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        dateOfBirth:
+          type: string
+          format: date
+        diagnosis:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        assignedBcbaUserId:
+          type: string
+          minLength: 1
+          maxLength: 255
+        confirmations:
+          $ref: '#/components/schemas/ItpLearnerConfirmations'
+
+    ItpImportNewLearner:
+      type: object
+      additionalProperties: false
+      required: [mode, name, dateOfBirth, diagnosis, assignedBcbaUserId, confirmations]
+      properties:
+        mode:
+          type: string
+          const: new
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        dateOfBirth:
+          type: string
+          format: date
+        diagnosis:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        assignedBcbaUserId:
+          type: string
+          minLength: 1
+          maxLength: 255
+        confirmations:
+          $ref: '#/components/schemas/ItpLearnerConfirmations'
+
+    ItpProposedProgram:
+      type: object
+      additionalProperties: false
+      required: [name, phase, masteryCriteria, masteryPct, masterySessions]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 300 }
+        domain: { type: [string, 'null'], maxLength: 200 }
+        targetDescription: { type: [string, 'null'], maxLength: 5000 }
+        promptLevel: { type: [string, 'null'], maxLength: 100 }
+        masteryCriteria: { type: string, minLength: 1, maxLength: 2000 }
+        masteryPct: { type: integer, minimum: 1, maximum: 100 }
+        masterySessions: { type: integer, minimum: 1, maximum: 1000 }
+        phase:
+          type: string
+          enum: [acquisition, fluency, maintenance, generalization]
+        status:
+          type: string
+          enum: [active, mastered, on_hold, discontinued]
+          default: active
+        notes: { type: [string, 'null'], maxLength: 5000 }
+        startDate: { type: [string, 'null'], format: date }
+
+    ItpImportProgram:
+      type: object
+      additionalProperties: false
+      required:
+        [sourceObjective, baseline, currentProgress, phase, masteryCriteria,
+         confidenceWarnings, proposed, decision]
+      properties:
+        sourceObjective: { type: string, minLength: 1, maxLength: 5000 }
+        baseline: { type: string, minLength: 1, maxLength: 5000 }
+        currentProgress: { type: string, minLength: 1, maxLength: 5000 }
+        phase: { type: string, minLength: 1, maxLength: 200 }
+        masteryCriteria: { type: string, minLength: 1, maxLength: 2000 }
+        confidenceWarnings:
+          type: array
+          maxItems: 100
+          items: { type: string, minLength: 1, maxLength: 500 }
+        proposed:
+          $ref: '#/components/schemas/ItpProposedProgram'
+        decision:
+          type: string
+          enum: [approve, reject, defer]
+
+    ItpImportDraft:
+      type: object
+      additionalProperties: false
+      required: [learner, programs]
+      properties:
+        learner:
+          $ref: '#/components/schemas/ItpImportLearner'
+        programs:
+          type: array
+          minItems: 1
+          maxItems: 250
+          items:
+            $ref: '#/components/schemas/ItpImportProgram'
+
+    ItpImportCommit:
+      allOf:
+        - $ref: '#/components/schemas/ItpImportDraft'
+        - type: object
+          required: [idempotencyKey]
+          properties:
+            idempotencyKey:
+              type: string
+              minLength: 1
+              maxLength: 128
+
+    ItpLearnerDuplicateWarning:
+      type: object
+      additionalProperties: false
+      required: [learnerId, code]
+      properties:
+        learnerId: { type: integer }
+        code:
+          type: string
+          enum: [exact_identity_match]
+
+    ItpProgramPreview:
+      type: object
+      additionalProperties: false
+      required: [index, warnings]
+      properties:
+        index: { type: integer }
+        warnings:
+          type: array
+          items:
+            type: string
+            enum: [duplicate_existing_program, duplicate_draft_program]
+
+    ItpImportPreview:
+      type: object
+      additionalProperties: false
+      required: [learnerWarnings, programs, approvedCount, rejectedCount, deferredCount]
+      properties:
+        learnerWarnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/ItpLearnerDuplicateWarning'
+        programs:
+          type: array
+          items:
+            $ref: '#/components/schemas/ItpProgramPreview'
+        approvedCount: { type: integer }
+        rejectedCount: { type: integer }
+        deferredCount: { type: integer }
+
+    ItpImportCommitResult:
+      type: object
+      additionalProperties: false
+      required: [batchId, learnerId, createdLearner, programIds, approvedCount, rejectedCount, deferredCount, duplicate]
+      properties:
+        batchId: { type: integer }
+        learnerId: { type: integer }
+        createdLearner: { type: boolean }
+        programIds:
+          type: array
+          items: { type: integer }
+        approvedCount: { type: integer }
+        rejectedCount: { type: integer }
+        deferredCount: { type: integer }
+        duplicate: { type: boolean }
+
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+
+    AuthUser:
+      type: object
+      required: [id, email, firstName, lastName, profileImageUrl]
+      properties:
+        id:
+          type: string
+        email:
+          type: [string, 'null']
+        firstName:
+          type: [string, 'null']
+        lastName:
+          type: [string, 'null']
+        profileImageUrl:
+          type: [string, 'null']
+    AuthUserEnvelope:
+      type: object
+      required: [user]
+      properties:
+        user:
+          oneOf:
+            - $ref: '#/components/schemas/AuthUser'
+            - type: 'null'
+    MobileTokenExchangeRequest:
+      type: object
+      required: [code, code_verifier, redirect_uri, state]
+      properties:
+        code:
+          type: string
+          minLength: 1
+        code_verifier:
+          type: string
+          minLength: 1
+        redirect_uri:
+          type: string
+          minLength: 1
+        state:
+          type: string
+          minLength: 1
+        nonce:
+          type: string
+          minLength: 1
+    MobileTokenExchangeSuccess:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+    LogoutSuccess:
+      type: object
+      required: [success]
+      properties:
+        success:
+          type: boolean
+          const: true
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+
+    Learner:
+      type: object
+      required: [id, therapistId, name, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+        therapistId:
+          type: string
+        name:
+          type: string
+        dateOfBirth:
+          type: [string, 'null']
+        diagnosis:
+          type: [string, 'null']
+        notes:
+          type: [string, 'null']
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    LearnerResponse:
+      type: object
+      required: [learner]
+      properties:
+        learner:
+          $ref: '#/components/schemas/Learner'
+    LearnerList:
+      type: object
+      required: [learners]
+      properties:
+        learners:
+          type: array
+          items:
+            $ref: '#/components/schemas/Learner'
+    CreateLearnerBody:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        dateOfBirth:
+          type: string
+        diagnosis:
+          type: string
+        notes:
+          type: string
+    UpdateLearnerBody:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        dateOfBirth:
+          type: [string, 'null']
+        diagnosis:
+          type: [string, 'null']
+        notes:
+          type: [string, 'null']
+
+    LearnerNote:
+      type: object
+      required: [id, clientId, therapistId, sessionDate, content, createdAt, updatedAt, programIds, appointmentId, submittedAt, appointmentEndAtSnapshot, isLate, submissionStatus, lateStatus, appointmentLinkage]
+      properties:
+        id:
+          type: integer
+        clientId:
+          type: integer
+        therapistId:
+          type: string
+        sessionDate:
+          type: string
+        content:
+          type: string
+        targetsAddressed:
+          type: [string, 'null']
+        nextSteps:
+          type: [string, 'null']
+        durationMinutes:
+          type: [integer, 'null']
+          minimum: 1
+        billingCodes:
+          type: array
+          items:
+            type: string
+        signature:
+          type: [string, 'null']
+        status:
+          type: [string, 'null']
+          enum: [draft, submitted, legacy, null]
+        appointmentId:
+          type: [integer, 'null']
+        submittedAt:
+          type: [string, 'null']
+          format: date-time
+        appointmentEndAtSnapshot:
+          type: [string, 'null']
+          format: date-time
+        isLate:
+          type: [boolean, 'null']
+        submissionStatus:
+          type: string
+          enum: [draft, submitted, unknown]
+        lateStatus:
+          type: string
+          enum: [late, on_time, unknown]
+        appointmentLinkage:
+          type: string
+          enum: [linked, unlinked]
+        programIds:
+          type: array
+          items:
+            type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    LearnerNoteResponse:
+      type: object
+      required: [note]
+      properties:
+        note:
+          $ref: '#/components/schemas/LearnerNote'
+    LearnerNoteList:
+      type: object
+      required: [notes]
+      properties:
+        notes:
+          type: array
+          items:
+            $ref: '#/components/schemas/LearnerNote'
+    CreateLearnerNoteBody:
+      type: object
+      required: [sessionDate]
+      properties:
+        sessionDate:
+          type: string
+        content:
+          type: string
+        targetsAddressed:
+          type: string
+        nextSteps:
+          type: string
+        durationMinutes:
+          type: integer
+          minimum: 1
+        billingCodes:
+          type: array
+          items:
+            type: string
+        signature:
+          type: [string, 'null']
+        programIds:
+          type: array
+          items:
+            type: integer
+        idempotencyKey:
+          type: string
+          description: >
+            Optional client-generated key used to de-duplicate submissions.
+            If the server already has a note with this key it returns the
+            existing note instead of creating a duplicate. Used by the
+            offline-sync queue to safely retry after an app kill mid-sync.
+        status:
+          type: string
+          enum: [draft, submitted]
+          default: draft
+        appointmentId:
+          type: [integer, 'null']
+    UpdateLearnerNoteBody:
+      type: object
+      properties:
+        sessionDate:
+          type: string
+        content:
+          type: string
+        targetsAddressed:
+          type: [string, 'null']
+        nextSteps:
+          type: [string, 'null']
+        durationMinutes:
+          type: [integer, 'null']
+          minimum: 1
+        billingCodes:
+          type: array
+          items:
+            type: string
+        signature:
+          type: [string, 'null']
+        programIds:
+          type: array
+          items:
+            type: integer
+        status:
+          type: string
+          enum: [draft, submitted]
+        appointmentId:
+          type: [integer, 'null']
+
+    ProgramComplianceError:
+      type: object
+      required: [error, code, selectedProgramIds, missingProgramIds]
+      properties:
+        error:
+          type: string
+        code:
+          type: string
+          enum: [BT_PROGRAM_COMPLIANCE_REQUIRED]
+        selectedProgramIds:
+          type: array
+          items:
+            type: integer
+        missingProgramIds:
+          type: array
+          items:
+            type: integer
+
+    Program:
+      type: object
+      required: [id, learnerId, therapistId, name, status, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+        learnerId:
+          type: integer
+        therapistId:
+          type: string
+        name:
+          type: string
+        domain:
+          type: [string, 'null']
+        targetDescription:
+          type: [string, 'null']
+        promptLevel:
+          type: [string, 'null']
+        masteryCriteria:
+          type: [string, 'null']
+        masteryPct:
+          type: [integer, 'null']
+          description: Structured mastery threshold — percentage correct (0–100).
+        masterySessions:
+          type: [integer, 'null']
+          description: Structured mastery threshold — number of consecutive sessions required.
+        phase:
+          type: [string, 'null']
+        status:
+          type: string
+        notes:
+          type: [string, 'null']
+        startDate:
+          type: [string, 'null']
+        masteredDate:
+          type: [string, 'null']
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    ProgramList:
+      type: object
+      required: [programs]
+      properties:
+        programs:
+          type: array
+          items:
+            $ref: '#/components/schemas/Program'
+
+    TreatmentPlanObjective:
+      type: object
+      required: [id, planId, objective, status, sortOrder, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+        planId:
+          type: integer
+        objective:
+          type: string
+        targetBehavior:
+          type: [string, 'null']
+        masteryNotes:
+          type: [string, 'null']
+        status:
+          type: string
+          description: active | mastered | discontinued
+        sortOrder:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    TreatmentPlan:
+      type: object
+      required: [id, learnerId, createdById, version, status, effectiveDate, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+        learnerId:
+          type: integer
+        createdById:
+          type: string
+        version:
+          type: integer
+        status:
+          type: string
+          description: draft | active | archived
+        effectiveDate:
+          type: string
+          format: date
+        longTermGoals:
+          type: [string, 'null']
+        behaviorTargets:
+          type: [string, 'null']
+        teachingMethods:
+          type: [string, 'null']
+        reinforcementStrategies:
+          type: [string, 'null']
+        dataCollectionMethod:
+          type: [string, 'null']
+        notes:
+          type: [string, 'null']
+        objectives:
+          type: array
+          items:
+            $ref: '#/components/schemas/TreatmentPlanObjective'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    TreatmentPlanResponse:
+      type: object
+      required: [plan]
+      properties:
+        plan:
+          $ref: '#/components/schemas/TreatmentPlan'
+
+    TreatmentPlanList:
+      type: object
+      required: [plans]
+      properties:
+        plans:
+          type: array
+          items:
+            $ref: '#/components/schemas/TreatmentPlan'
+
+    CreateTreatmentPlanBody:
+      type: object
+      required: [effectiveDate]
+      properties:
+        effectiveDate:
+          type: string
+          format: date
+        status:
+          type: string
+        longTermGoals:
+          type: [string, 'null']
+        behaviorTargets:
+          type: [string, 'null']
+        teachingMethods:
+          type: [string, 'null']
+        reinforcementStrategies:
+          type: [string, 'null']
+        dataCollectionMethod:
+          type: [string, 'null']
+        notes:
+          type: [string, 'null']
+        objectives:
+          type: array
+          items:
+            $ref: '#/components/schemas/TreatmentPlanObjectiveBody'
+
+    UpdateTreatmentPlanBody:
+      type: object
+      properties:
+        effectiveDate:
+          type: string
+          format: date
+        status:
+          type: string
+        longTermGoals:
+          type: [string, 'null']
+        behaviorTargets:
+          type: [string, 'null']
+        teachingMethods:
+          type: [string, 'null']
+        reinforcementStrategies:
+          type: [string, 'null']
+        dataCollectionMethod:
+          type: [string, 'null']
+        notes:
+          type: [string, 'null']
+
+    TreatmentPlanObjectiveBody:
+      type: object
+      required: [objective]
+      properties:
+        objective:
+          type: string
+        targetBehavior:
+          type: [string, 'null']
+        masteryNotes:
+          type: [string, 'null']
+        status:
+          type: string
+        sortOrder:
+          type: integer
+
+    TreatmentPlanObjectiveResponse:
+      type: object
+      required: [objective]
+      properties:
+        objective:
+          $ref: '#/components/schemas/TreatmentPlanObjective'
+
+    Client:
+      type: object
+      required: [id, therapistId, name, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+        therapistId:
+          type: string
+        name:
+          type: string
+        dateOfBirth:
+          type: [string, 'null']
+        diagnosis:
+          type: [string, 'null']
+        notes:
+          type: [string, 'null']
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    ClientResponse:
+      type: object
+      required: [client]
+      properties:
+        client:
+          $ref: '#/components/schemas/Client'
+    ClientList:
+      type: object
+      required: [clients]
+      properties:
+        clients:
+          type: array
+          items:
+            $ref: '#/components/schemas/Client'
+    CreateClientBody:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        dateOfBirth:
+          type: string
+        diagnosis:
+          type: string
+        notes:
+          type: string
+    UpdateClientBody:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        dateOfBirth:
+          type: [string, 'null']
+        diagnosis:
+          type: [string, 'null']
+        notes:
+          type: [string, 'null']
+
+    SessionNote:
+      type: object
+      required: [id, clientId, therapistId, sessionDate, content, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+        clientId:
+          type: integer
+        therapistId:
+          type: string
+        sessionDate:
+          type: string
+        content:
+          type: string
+        targetsAddressed:
+          type: [string, 'null']
+        nextSteps:
+          type: [string, 'null']
+        durationMinutes:
+          type: [integer, 'null']
+          minimum: 1
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    SessionNoteResponse:
+      type: object
+      required: [note]
+      properties:
+        note:
+          $ref: '#/components/schemas/SessionNote'
+    SessionNoteList:
+      type: object
+      required: [notes]
+      properties:
+        notes:
+          type: array
+          items:
+            $ref: '#/components/schemas/SessionNote'
+    SessionNoteReport:
+      type: object
+      required: [rows, totals, filterOptions]
+      properties:
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/SessionNoteReportRow'
+        totals:
+          $ref: '#/components/schemas/SessionNoteReportTotals'
+        filterOptions:
+          $ref: '#/components/schemas/SessionNoteReportFilterOptions'
+    SessionNoteReportRow:
+      type: object
+      required: [id, sessionDate, learnerId, learnerName, authorId, authorName, authorRole, billingCodes, noteType, signed, missingDocumentation, content, targetsAddressed, nextSteps, workflowStatus, programCompliance, appointmentId, submittedAt, appointmentEndAtSnapshot, lateStatus, appointmentLinkage]
+      properties:
+        id:
+          type: integer
+        sessionDate:
+          type: string
+          format: date
+        learnerId:
+          type: integer
+        learnerName:
+          type: string
+        authorId:
+          type: string
+        authorName:
+          type: string
+        authorRole:
+          type: string
+          enum: [org_admin, admin, bcba, rbt]
+        billingCodes:
+          type: array
+          items:
+            type: string
+        noteType:
+          type: string
+          enum: ['97153', '97155', '97156', other]
+        signed:
+          type: boolean
+          description: False when the signature is absent, empty, or whitespace-only.
+        missingDocumentation:
+          type: boolean
+          description: True when content, targetsAddressed, or nextSteps is absent, empty, or whitespace-only.
+        content:
+          type: string
+        targetsAddressed:
+          type: [string, 'null']
+        nextSteps:
+          type: [string, 'null']
+        workflowStatus:
+          type: string
+          enum: [draft, submitted, legacy]
+        appointmentId:
+          type: [integer, 'null']
+        submittedAt:
+          type: [string, 'null']
+          format: date-time
+        appointmentEndAtSnapshot:
+          type: [string, 'null']
+          format: date-time
+        lateStatus:
+          type: string
+          enum: [late, on_time, unknown]
+        appointmentLinkage:
+          type: string
+          enum: [linked, unlinked]
+        programCompliance:
+          $ref: '#/components/schemas/ProgramCompliance'
+    ProgramCompliance:
+      type: object
+      required: [required, selectedProgramIds, missingProgramIds, complete, legacy]
+      properties:
+        required:
+          type: boolean
+        selectedProgramIds:
+          type: array
+          items:
+            type: integer
+        missingProgramIds:
+          type: array
+          items:
+            type: integer
+        complete:
+          type: boolean
+        legacy:
+          type: boolean
+    SessionNoteReportTotals:
+      type: object
+      required: [notes, unsigned, missingDocumentation, distinctLearners]
+      properties:
+        notes:
+          type: integer
+        unsigned:
+          type: integer
+        missingDocumentation:
+          type: integer
+        distinctLearners:
+          type: integer
+    SessionNoteReportFilterOption:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    SessionNoteReportLearnerOption:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    SessionNoteReportFilterOptions:
+      type: object
+      required: [learners, rbts, bcbas]
+      properties:
+        learners:
+          type: array
+          items:
+            $ref: '#/components/schemas/SessionNoteReportLearnerOption'
+        rbts:
+          type: array
+          items:
+            $ref: '#/components/schemas/SessionNoteReportFilterOption'
+        bcbas:
+          type: array
+          items:
+            $ref: '#/components/schemas/SessionNoteReportFilterOption'
+    CreateSessionNoteBody:
+      type: object
+      required: [sessionDate]
+      properties:
+        sessionDate:
+          type: string
+        content:
+          type: string
+        targetsAddressed:
+          type: string
+        nextSteps:
+          type: string
+        durationMinutes:
+          type: integer
+          minimum: 1
+    UpdateSessionNoteBody:
+      type: object
+      properties:
+        sessionDate:
+          type: string
+        content:
+          type: string
+        targetsAddressed:
+          type: [string, 'null']
+        nextSteps:
+          type: [string, 'null']
+        durationMinutes:
+          type: [integer, 'null']
+          minimum: 1
+
+    ServiceAuthorization:
+      type: object
+      required: [id, learnerId, startDate, endDate, serviceCode, approvedUnits, unitMinutes, remainingUnitWarningThreshold, expirationDaysWarningThreshold, status, createdAt, updatedAt]
+      properties:
+        id: { type: integer }
+        learnerId: { type: integer }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        serviceCode: { type: string }
+        approvedUnits: { type: integer }
+        unitMinutes: { type: integer }
+        payerReference: { type: [string, 'null'] }
+        remainingUnitWarningThreshold: { type: integer }
+        expirationDaysWarningThreshold: { type: integer }
+        status: { type: string, enum: [active, archived] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    ServiceAuthorizationInput:
+      type: object
+      required: [startDate, endDate, serviceCode, approvedUnits]
+      properties:
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        serviceCode: { type: string, minLength: 1 }
+        approvedUnits: { type: integer, minimum: 1 }
+        unitMinutes: { type: integer, minimum: 1, default: 15 }
+        payerReference: { type: [string, 'null'] }
+        remainingUnitWarningThreshold: { type: integer, minimum: 0, default: 0 }
+        expirationDaysWarningThreshold: { type: integer, minimum: 0, default: 0 }
+    ServiceAuthorizationUpdate:
+      type: object
+      properties:
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        serviceCode: { type: string, minLength: 1 }
+        approvedUnits: { type: integer, minimum: 1 }
+        unitMinutes: { type: integer, minimum: 1 }
+        payerReference: { type: [string, 'null'] }
+        remainingUnitWarningThreshold: { type: integer, minimum: 0 }
+        expirationDaysWarningThreshold: { type: integer, minimum: 0 }
+        status: { type: string, enum: [active, archived] }
+    ServiceAuthorizationResponse:
+      type: object
+      required: [authorization]
+      properties:
+        authorization: { $ref: '#/components/schemas/ServiceAuthorization' }
+    ServiceAuthorizationList:
+      type: object
+      required: [authorizations]
+      properties:
+        authorizations:
+          type: array
+          items: { $ref: '#/components/schemas/ServiceAuthorization' }
+    AuthorizationUtilization:
+      type: object
+      required: [authorization, usedUnits, remainingUnits, percentUsed, alertSeverity, alertReasons, daysUntilExpiration]
+      properties:
+        authorization: { $ref: '#/components/schemas/ServiceAuthorization' }
+        usedUnits: { type: number }
+        remainingUnits: { type: number, minimum: 0 }
+        percentUsed: { type: number }
+        daysUntilExpiration: { type: integer }
+        alertSeverity: { type: string, enum: [none, warning, critical] }
+        alertReasons:
+          type: array
+          items: { type: string, enum: [low_remaining_units, expiring_soon, expired, exhausted] }
+    LearnerAuthorizationUtilization:
+      type: object
+      required: [learnerId, learnerName, utilization]
+      properties:
+        learnerId: { type: integer }
+        learnerName: { type: string }
+        utilization:
+          type: array
+          items: { $ref: '#/components/schemas/AuthorizationUtilization' }
+    OrganizationAuthorizationUtilization:
+      type: object
+      required: [learners]
+      properties:
+        learners:
+          type: array
+          items: { $ref: '#/components/schemas/LearnerAuthorizationUtilization' }
+    AuthorizationNotificationPreference:
+      type: object
+      required: [enabled, cadence, immediateEmailEnabled, dailyDigestEmailEnabled, dailyDigestHour, lastGeneratedAt]
+      properties:
+        enabled: { type: boolean }
+        cadence: { type: string, enum: [immediate, daily_digest] }
+        immediateEmailEnabled: { type: boolean }
+        dailyDigestEmailEnabled: { type: boolean }
+        dailyDigestHour: { type: integer, minimum: 0, maximum: 23 }
+        lastGeneratedAt: { type: [string, 'null'], format: date-time }
+    AuthorizationNotificationPreferenceInput:
+      type: object
+      required: [enabled, cadence, immediateEmailEnabled, dailyDigestEmailEnabled, dailyDigestHour]
+      properties:
+        enabled: { type: boolean }
+        cadence: { type: string, enum: [immediate, daily_digest] }
+        immediateEmailEnabled: { type: boolean }
+        dailyDigestEmailEnabled: { type: boolean }
+        dailyDigestHour: { type: integer, minimum: 0, maximum: 23 }
+    AuthorizationNotification:
+      type: object
+      required: [id, authorizationId, learnerId, learnerName, serviceCode, severity, reasons, remainingUnits, daysUntilExpiration, read, createdAt, updatedAt]
+      properties:
+        id: { type: integer }
+        authorizationId: { type: integer }
+        learnerId: { type: integer }
+        learnerName: { type: string }
+        serviceCode: { type: string }
+        severity: { type: string, enum: [warning, critical] }
+        reasons:
+          type: array
+          items: { type: string, enum: [low_remaining_units, expiring_soon, expired, exhausted] }
+        remainingUnits: { type: number, minimum: 0 }
+        daysUntilExpiration: { type: integer }
+        read: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    AuthorizationNotificationFeed:
+      type: object
+      required: [notifications, unreadCount]
+      properties:
+        notifications:
+          type: array
+          items: { $ref: '#/components/schemas/AuthorizationNotification' }
+        unreadCount: { type: integer, minimum: 0 }
+    MarkAuthorizationNotificationReadInput:
+      type: object
+      required: [read]
+      properties:
+        read: { type: boolean }
+    AuthorizationNotificationEmailReconciliation:
+      type: object
+      required: [id, recipient, deliveryType, attemptCount, createdAt, failedAt, firstAttemptAt, lastError]
+      properties:
+        id: { type: integer }
+        recipient: { type: string }
+        deliveryType: { type: string, enum: [immediate, daily_digest] }
+        attemptCount: { type: integer, minimum: 0 }
+        createdAt: { type: string, format: date-time }
+        failedAt: { type: string, format: date-time }
+        firstAttemptAt: { type: [string, 'null'], format: date-time }
+        lastError: { type: string }
+    AuthorizationNotificationEmailReconciliationFeed:
+      type: object
+      required: [reconciliations]
+      properties:
+        reconciliations:
+          type: array
+          items: { $ref: '#/components/schemas/AuthorizationNotificationEmailReconciliation' }
+    ReconcileAuthorizationNotificationEmailInput:
+      type: object
+      required: [outcome]
+      properties:
+        outcome: { type: string, enum: [delivered, not_delivered] }
+        note: { type: string, maxLength: 500 }
+    AuthorizationNotificationEmailReconciliationResult:
+      type: object
+      required: [id, outcome, reconciledAt]
+      properties:
+        id: { type: integer }
+        outcome: { type: string, enum: [delivered, not_delivered] }
+        reconciledAt: { type: string, format: date-time }
+    Appointment:
+      type: object
+      required: [id, learnerId, learnerName, serviceType, title, startsAt, endsAt, timezone, location, notes, status, recurrenceSeriesId, recurrenceWeekdays, participants, createdAt, updatedAt]
+      properties:
+        id: { type: integer, minimum: 1 }
+        learnerId: { type: integer, minimum: 1 }
+        learnerName: { type: string }
+        serviceType:
+          type: string
+          enum: [direct_therapy, bcba_supervision, caregiver_training, assessment, treatment_planning, team_meeting, observation, direction, other]
+        title: { type: string }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        timezone: { type: string, description: IANA timezone used for local wall-clock recurrence expansion. }
+        location: { type: [string, 'null'] }
+        notes: { type: [string, 'null'] }
+        status: { type: string, enum: [scheduled, completed, cancelled] }
+        recurrenceSeriesId: { type: [string, 'null'], format: uuid }
+        recurrenceWeekdays:
+          type: array
+          description: ISO weekday numbers (Sunday = 0 through Saturday = 6).
+          items: { type: integer, minimum: 0, maximum: 6 }
+          uniqueItems: true
+        participants:
+          type: array
+          items: { $ref: '#/components/schemas/AppointmentParticipant' }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    AppointmentParticipant:
+      type: object
+      required: [id, email, firstName, lastName, role]
+      properties:
+        id: { type: string }
+        email: { type: [string, 'null'] }
+        firstName: { type: [string, 'null'] }
+        lastName: { type: [string, 'null'] }
+        role: { type: string }
+    AppointmentList:
+      type: object
+      required: [appointments]
+      properties:
+        appointments:
+          type: array
+          items: { $ref: '#/components/schemas/Appointment' }
+    AppointmentResponse:
+      type: object
+      required: [appointment]
+      properties:
+        appointment: { $ref: '#/components/schemas/Appointment' }
+    CreateAppointmentInput:
+      type: object
+      additionalProperties: false
+      required: [learnerId, serviceType, title, startsAt, endsAt, timezone, participantIds, recurrence]
+      properties:
+        learnerId: { type: integer, minimum: 1 }
+        serviceType:
+          type: string
+          enum: [direct_therapy, bcba_supervision, caregiver_training, assessment, treatment_planning, team_meeting, observation, direction, other]
+        title: { type: string, minLength: 1, maxLength: 200 }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        timezone: { type: string, description: IANA timezone. }
+        location: { type: [string, 'null'], maxLength: 500 }
+        notes: { type: [string, 'null'], maxLength: 10000 }
+        participantIds:
+          type: array
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+          items: { type: string }
+        recurrence: { type: string, enum: [none, weekly] }
+        recurrenceUntil: { type: string, format: date }
+        recurrenceWeekdays:
+          type: array
+          minItems: 1
+          maxItems: 7
+          uniqueItems: true
+          description: Required for explicit weekly patterns; Sunday = 0 through Saturday = 6.
+          items: { type: integer, minimum: 0, maximum: 6 }
+    UpdateAppointmentInput:
+      type: object
+      additionalProperties: false
+      properties:
+        learnerId: { type: integer, minimum: 1 }
+        serviceType:
+          type: string
+          enum: [direct_therapy, bcba_supervision, caregiver_training, assessment, treatment_planning, team_meeting, observation, direction, other]
+        title: { type: string, minLength: 1, maxLength: 200 }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        timezone: { type: string }
+        location: { type: [string, 'null'], maxLength: 500 }
+        notes: { type: [string, 'null'], maxLength: 10000 }
+        participantIds:
+          type: array
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+          items: { type: string }
+        status: { type: string, enum: [scheduled, completed, cancelled] }
+        scope: { type: string, enum: [occurrence, future, series], default: occurrence }
+    AppointmentReminderPreference:
+      type: object
+      required: [enabled, leadMinutes, updatedAt]
+      properties:
+        enabled: { type: boolean }
+        leadMinutes: { type: integer, minimum: 5, maximum: 10080 }
+        updatedAt: { type: [string, 'null'], format: date-time }
+    AppointmentReminderPreferenceInput:
+      type: object
+      additionalProperties: false
+      required: [enabled, leadMinutes]
+      properties:
+        enabled: { type: boolean }
+        leadMinutes: { type: integer, minimum: 5, maximum: 10080 }
+    AppointmentReminderDelivery:
+      type: object
+      required: [id, appointmentId, title, learnerName, participantName, startsAt, scheduledFor, status, attemptCount, createdAt]
+      properties:
+        id: { type: integer }
+        appointmentId: { type: integer }
+        title: { type: string }
+        learnerName: { type: string }
+        participantName: { type: string }
+        recipient: { type: [string, 'null'] }
+        startsAt: { type: string, format: date-time }
+        scheduledFor: { type: string, format: date-time }
+        status:
+          type: string
+          enum: [pending, retrying, sent, cancelled, failed, awaiting_reconciliation, reconciled_delivered, reconciled_not_delivered]
+        attemptCount: { type: integer, minimum: 0 }
+        providerMessageId: { type: [string, 'null'] }
+        lastError: { type: [string, 'null'] }
+        sentAt: { type: [string, 'null'], format: date-time }
+        cancelledAt: { type: [string, 'null'], format: date-time }
+        failedAt: { type: [string, 'null'], format: date-time }
+        createdAt: { type: string, format: date-time }
+    AppointmentReminderDeliveryFeed:
+      type: object
+      required: [deliveries]
+      properties:
+        deliveries:
+          type: array
+          items: { $ref: '#/components/schemas/AppointmentReminderDelivery' }
+    ReconcileAppointmentReminderDeliveryInput:
+      type: object
+      additionalProperties: false
+      required: [outcome]
+      properties:
+        outcome: { type: string, enum: [delivered, not_delivered] }
+        note: { type: string, maxLength: 500 }
+    AppointmentReminderReconciliationResult:
+      type: object
+      required: [id, outcome, reconciledAt]
+      properties:
+        id: { type: integer }
+        outcome: { type: string, enum: [delivered, not_delivered] }
+        reconciledAt: { type: string, format: date-time }
