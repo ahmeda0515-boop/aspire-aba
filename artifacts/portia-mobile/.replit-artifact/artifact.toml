@@ -1,0 +1,23 @@
+kind = "mobile"
+previewPath = "/portia-mobile/"
+title = "Portia Mobile"
+version = "1.0.0"
+id = "artifacts/portia-mobile"
+router = "expo-domain"
+
+[[services]]
+name = "expo"
+ensurePreviewReachable = "/status"
+paths = [ "/portia-mobile/" ]
+localPort = 23814
+
+[services.development]
+run = "pnpm --filter @workspace/portia-mobile run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/portia-mobile", "run", "build" ]
+run = [ "pnpm", "--filter", "@workspace/portia-mobile", "run", "serve" ]
+
+[services.env]
+PORT = "23814"
+BASE_PATH = "/portia-mobile/"
