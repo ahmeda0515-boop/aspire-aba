@@ -1,0 +1,58 @@
+modules = ["nodejs-24", "python-base-3.13", "postgresql-16"]
+
+[deployment]
+router = "application"
+deploymentTarget = "autoscale"
+
+[deployment.postBuild]
+args = ["pnpm", "store", "prune"]
+env = { "CI" = "true" }
+
+[workflows]
+runButton = "Project"
+
+[agent]
+stack = "PNPM_WORKSPACE"
+expertMode = true
+
+[postMerge]
+path = "scripts/post-merge.sh"
+timeoutMs = 20000
+
+[nix]
+channel = "stable-25_05"
+packages = ["alsa-lib", "at-spi2-atk", "at-spi2-core", "atk", "dbus", "freetype", "glib", "gumbo", "harfbuzz", "jbig2dec", "lcms2", "libgbm", "libglvnd", "libimagequant", "libjpeg", "libjpeg_turbo", "libtiff", "libwebp", "libxcrypt", "libxkbcommon", "mesa", "mupdf", "nspr", "nss", "openjpeg", "swig", "tcl", "tk", "xcbuild", "xorg.libX11", "xorg.libXcomposite", "xorg.libXdamage", "xorg.libXext", "xorg.libXfixes", "xorg.libXrandr", "xorg.libxcb", "zlib"]
+
+[[ports]]
+localPort = 8080
+externalPort = 8080
+
+[[ports]]
+localPort = 8081
+externalPort = 8081
+
+[[ports]]
+localPort = 18516
+externalPort = 3000
+
+[[ports]]
+localPort = 20930
+externalPort = 80
+
+[[ports]]
+localPort = 23814
+externalPort = 3002
+
+[userenv]
+
+[userenv.development]
+CLERK_LEGACY_ISSUER_SHA256 = "1e44d9664ad2fb59623a60805f546a0801dc8bb082a6ee0883fbed0c3bb5d090"
+CLERK_TRUST_LEGACY_USER_ID_CLAIM = "true"
+
+[userenv.production]
+CLERK_LEGACY_ISSUER_SHA256 = "1a1add7baa4303cb51666c4b61fdf0337dd69554110a3c123688902be5a482a2"
+CLERK_TRUST_LEGACY_USER_ID_CLAIM = "true"
+ASPIRE_APP_ORIGIN = "https://app.aspireaba.net"
+
+[userenv.shared]
+ASPIRE_CLERK_SOURCE = "external"
