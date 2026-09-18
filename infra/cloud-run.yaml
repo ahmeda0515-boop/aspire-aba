@@ -1,0 +1,90 @@
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: aspire-api
+  namespace: "PROJECT_NUMBER"          # replaced by deploy.sh
+  labels:
+    cloud.googleapis.com/location: us-central1
+  annotations:
+    run.googleapis.com/ingress: all    # Firebase Hosting is the public gateway
+spec:
+  template:
+    metadata:
+      annotations:
+        # Scale to zero when idle; max 10 instances for cost control
+        autoscaling.knative.dev/minScale: "0"
+        autoscaling.knative.dev/maxScale: "10"
+        # Require all traffic to go through VPC connector so Cloud SQL
+        # can be reached on private IP
+        run.googleapis.com/vpc-access-connector: aspire-vpc-connector
+        run.googleapis.com/vpc-access-egress: private-ranges-only
+        # Pull secrets from Secret Manager at startup
+        run.googleapis.com/secrets: |
+          DATABASE_URL:latest,
+          EXTERNAL_CLERK_LIVE_PUBLISHABLE_KEY:latest,
+          EXTERNAL_CLERK_LIVE_SECRET_KEY:latest,
+          SESSION_SECRET:latest,
+          BOOTSTRAP_ADMIN_EMAIL:latest
+    spec:
+      serviceAccountName: aspire-api-sa@PROJECT_ID.iam.gserviceaccount.com
+      containerConcurrency: 80
+      timeoutSeconds: 60
+      containers:
+        - image: us-central1-docker.pkg.dev/PROJECT_ID/aspire/api:IMAGE_TAG
+          ports:
+            - name: h2c
+              containerPort: 8080
+          resources:
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          env:
+            - name: NODE_ENV
+              value: production
+            - name: PORT
+              value: "8080"
+            - name: LOG_LEVEL
+              value: info
+            - name: ASPIRE_CLERK_SOURCE
+              value: external
+            # Secrets are injected as env vars by Cloud Run from Secret Manager
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: DATABASE_URL
+                  key: latest
+            - name: EXTERNAL_CLERK_LIVE_PUBLISHABLE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: EXTERNAL_CLERK_LIVE_PUBLISHABLE_KEY
+                  key: latest
+            - name: EXTERNAL_CLERK_LIVE_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: EXTERNAL_CLERK_LIVE_SECRET_KEY
+                  key: latest
+            - name: SESSION_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: SESSION_SECRET
+                  key: latest
+            # Email of the first BCBA/admin user; auto-promoted on first login.
+            # Remove or leave unset after the initial admin account is created.
+            - name: BOOTSTRAP_ADMIN_EMAIL
+              valueFrom:
+                secretKeyRef:
+                  name: BOOTSTRAP_ADMIN_EMAIL
+                  key: latest
+          startupProbe:
+            httpGet:
+              path: /api/healthz
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 12
+          livenessProbe:
+            httpGet:
+              path: /api/healthz
+            periodSeconds: 30
+  traffic:
+    - percent: 100
+      latestRevision: true
