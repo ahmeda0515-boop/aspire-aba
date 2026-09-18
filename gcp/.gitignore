@@ -1,0 +1,4 @@
+credentials.txt
+cloud-sql-proxy
+*.json.key
+service-account*.json
