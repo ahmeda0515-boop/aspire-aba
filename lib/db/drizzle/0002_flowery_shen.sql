@@ -1,0 +1,2 @@
+CREATE UNIQUE INDEX "treatment_plans_learner_version_uidx" ON "treatment_plans" USING btree ("learner_id","version");--> statement-breakpoint
+CREATE UNIQUE INDEX "treatment_plans_learner_active_uidx" ON "treatment_plans" USING btree ("learner_id") WHERE "treatment_plans"."status" = 'active';
