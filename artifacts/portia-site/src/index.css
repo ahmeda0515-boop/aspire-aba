@@ -1,0 +1,249 @@
+@import url('https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap');
+@layer theme, base, clerk, components, utilities;
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@plugin "@tailwindcss/typography";
+
+/* Print only the active session-note report, not application navigation or controls. */
+#notes-print-view,
+#clinic-notes-print-view {
+  display: none;
+}
+
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+
+  #notes-print-view,
+  #notes-print-view *,
+  #clinic-notes-print-view,
+  #clinic-notes-print-view * {
+    visibility: visible !important;
+  }
+
+  #notes-print-view,
+  #clinic-notes-print-view {
+    display: block;
+    position: absolute;
+    inset: 0;
+    padding: 0.45in;
+    color: #111827;
+    background: white;
+    font-family: Arial, sans-serif;
+    font-size: 10pt;
+    line-height: 1.45;
+  }
+
+  #notes-print-view header,
+  #clinic-notes-print-view header {
+    border-bottom: 2px solid #0f766e;
+    margin-bottom: 20px;
+    padding-bottom: 10px;
+  }
+
+  #notes-print-view h1,
+  #clinic-notes-print-view h1 {
+    margin: 0 0 4px;
+    font-size: 20pt;
+  }
+
+  #notes-print-view header p,
+  #clinic-notes-print-view header p {
+    margin: 0;
+    color: #4b5563;
+  }
+
+  #notes-print-view article,
+  #clinic-notes-print-view article {
+    break-inside: avoid;
+    border-bottom: 1px solid #d1d5db;
+    padding: 0 0 18px;
+    margin: 0 0 18px;
+  }
+
+  #notes-print-view .print-note-heading,
+  #clinic-notes-print-view .print-note-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  #notes-print-view h2,
+  #clinic-notes-print-view h2 {
+    margin: 0 0 8px;
+    font-size: 13pt;
+  }
+
+  #notes-print-view h3,
+  #clinic-notes-print-view h3 {
+    margin: 10px 0 2px;
+    font-size: 9pt;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #4b5563;
+  }
+
+  #notes-print-view p,
+  #clinic-notes-print-view p {
+    margin: 0;
+    white-space: pre-wrap;
+  }
+
+  #notes-print-view .print-note-content,
+  #clinic-notes-print-view .print-note-content {
+    margin-top: 8px;
+  }
+
+  #notes-print-view .print-note-meta,
+  #clinic-notes-print-view .print-note-meta {
+    color: #4b5563;
+    font-size: 9pt;
+  }
+
+  #notes-print-view .print-signature,
+  #clinic-notes-print-view .print-signature {
+    margin-top: 12px;
+  }
+
+  #notes-print-view .print-signature img {
+    display: block;
+    width: auto;
+    max-width: 240px;
+    max-height: 80px;
+    object-fit: contain;
+    object-position: left center;
+  }
+}
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+  --color-card-border: hsl(var(--card-border));
+
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+  --color-popover-border: hsl(var(--popover-border));
+
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-primary-border: var(--primary-border);
+
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+  --color-secondary-border: var(--secondary-border);
+
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-muted-border: var(--muted-border);
+
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+  --color-accent-border: var(--accent-border);
+
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+  --color-destructive-border: var(--destructive-border);
+
+  --font-sans: 'Onest', sans-serif;
+  --font-serif: Georgia, serif;
+  --font-mono: Menlo, monospace;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+:root {
+  --background: 0 0% 100%;
+  --foreground: 222 74% 6%;
+  --border: 214 32% 91%;
+  --card: 0 0% 100%;
+  --card-foreground: 222 74% 6%;
+  --card-border: 214 32% 91%;
+  
+  --popover: 0 0% 100%;
+  --popover-foreground: 222 74% 6%;
+  --popover-border: 214 32% 91%;
+
+  --primary: 217 89% 53%;
+  --primary-foreground: 0 0% 100%;
+  
+  --secondary: 83 55% 52%;
+  --secondary-foreground: 0 0% 100%;
+  
+  --muted: 210 40% 96%;
+  --muted-foreground: 215 16% 47%;
+  
+  --accent: 210 40% 96%;
+  --accent-foreground: 222 47% 11%;
+  
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 0 0% 100%;
+  
+  --input: 214 32% 91%;
+  --ring: 217 89% 53%;
+  
+  --radius: 0.5rem;
+
+  --button-outline: rgba(0, 0, 0, 0.1);
+  --badge-outline: rgba(0, 0, 0, 0.05);
+  --elevate-1: rgba(0, 0, 0, 0.03);
+  --elevate-2: rgba(0, 0, 0, 0.08);
+  --opaque-button-border-intensity: -8;
+}
+
+.dark {
+  --background: 222 74% 6%;
+  --foreground: 0 0% 100%;
+  --border: 215 28% 17%;
+  --card: 222 74% 6%;
+  --card-foreground: 0 0% 100%;
+  --card-border: 215 28% 17%;
+  
+  --popover: 222 74% 6%;
+  --popover-foreground: 0 0% 100%;
+  --popover-border: 215 28% 17%;
+
+  --primary: 217 89% 53%;
+  --primary-foreground: 0 0% 100%;
+  
+  --secondary: 83 55% 52%;
+  --secondary-foreground: 0 0% 100%;
+  
+  --muted: 215 28% 17%;
+  --muted-foreground: 215 16% 65%;
+  
+  --accent: 215 28% 17%;
+  --accent-foreground: 0 0% 100%;
+  
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 0 0% 100%;
+  
+  --input: 215 28% 17%;
+  --ring: 217 89% 53%;
+
+  --button-outline: rgba(255, 255, 255, 0.1);
+  --badge-outline: rgba(255, 255, 255, 0.05);
+  --elevate-1: rgba(255, 255, 255, 0.04);
+  --elevate-2: rgba(255, 255, 255, 0.09);
+  --opaque-button-border-intensity: 9;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply font-sans antialiased bg-background text-foreground;
+  }
+}
