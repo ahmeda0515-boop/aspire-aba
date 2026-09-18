@@ -1,0 +1,27 @@
+kind = "web"
+previewPath = "/"
+title = "Portia ABA Software"
+version = "1.0.0"
+id = "artifacts/portia-site"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 18516
+
+[services.development]
+run = "pnpm --filter @workspace/portia-site run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/portia-site", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/portia-site/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "18516"
+BASE_PATH = "/"
