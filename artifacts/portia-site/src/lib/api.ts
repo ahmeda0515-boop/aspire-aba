@@ -440,6 +440,61 @@ export type EidbiTherapistDetail = {
   periodEnd: string;
 };
 
+export type GuardianAccessGrant = {
+  id: number;
+  learnerId: number;
+  email: string;
+  guardianName: string | null;
+  relationship: string | null;
+  status: "active" | "revoked";
+  /** True once the guardian has signed in and the grant is bound to their account. */
+  claimed: boolean;
+  grantedAt: string;
+  claimedAt: string | null;
+  lastViewedAt: string | null;
+  revokedAt: string | null;
+};
+
+export type PortalLearnerLink = {
+  learnerId: number;
+  learnerName: string;
+  organizationName: string;
+  relationship: string | null;
+};
+
+export type PortalGoal = {
+  id: number;
+  name: string;
+  domain: string | null;
+  description: string | null;
+  status: "active" | "mastered";
+  masteryPct: number | null;
+  startDate: string | null;
+  masteredDate: string | null;
+  progress: { date: string; percentCorrect: number }[];
+};
+
+export type PortalLearnerSummary = {
+  learner: { id: number; name: string };
+  organizationName: string;
+  appointments: {
+    startsAt: string;
+    endsAt: string;
+    timezone: string;
+    serviceType: AppointmentServiceType;
+    title: string;
+    location: string | null;
+    staff: string[];
+  }[];
+  goals: PortalGoal[];
+  treatmentPlan: {
+    effectiveDate: string;
+    reviewDate: string | null;
+    longTermGoals: string | null;
+    objectives: { objective: string; status: string }[];
+  } | null;
+};
+
 export type StaffHoursRow = {
   staffId: string;
   name: string;
@@ -918,6 +973,16 @@ export const api = {
         method: "POST",
         body: JSON.stringify({ learnerId }),
       }),
+  },
+  portal: {
+    me: () => request<{ learners: PortalLearnerLink[] }>("/portal/me"),
+    learner: (learnerId: number) => request<PortalLearnerSummary>(`/portal/learners/${learnerId}`),
+  },
+  guardianAccess: {
+    list: (learnerId: number) => request<{ access: GuardianAccessGrant[] }>(`/learners/${learnerId}/guardian-access`),
+    grant: (learnerId: number, data: { email: string; guardianName?: string | null; relationship?: string | null }) =>
+      request<{ access: GuardianAccessGrant }>(`/learners/${learnerId}/guardian-access`, { method: "POST", body: JSON.stringify(data) }),
+    revoke: (id: number) => request<{ access: GuardianAccessGrant }>(`/guardian-access/${id}/revoke`, { method: "POST" }),
   },
   staffHours: (dateFrom: string, dateTo: string) =>
     request<StaffHoursReport>(`/reports/staff-hours?${new URLSearchParams({ dateFrom, dateTo })}`),

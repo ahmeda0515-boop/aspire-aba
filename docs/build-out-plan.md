@@ -80,11 +80,30 @@ Downloads as a payroll CSV. Drive time is not tracked anywhere yet.
 **For the owner to confirm:** the payroll workweek (the page assumes Monday to
 Sunday) and whether non-client time other than team meetings should be paid.
 
-## 5. Family portal
+## 5. Family portal: done on `feature/family-portal`
 
-Read-only access for guardians: upcoming appointments, their child's goals and
-progress graphs, and a place to sign consents. Clerk already handles sign-in;
-it needs a `guardian` role scoped to one learner.
+Read-only portal at `/portal` for parents and guardians.
+
+- **Access model.** Guardians are not clinic members, so every staff route
+  still rejects them. A BCBA or admin gives a specific email access to a
+  specific learner from the learner page ("Family portal access"), and can
+  remove it any time. Table `guardian_access`, migration
+  `0024_guardian_access.sql`.
+- **Sign-in.** The parent signs up or signs in with that email. The first time,
+  the server asks Clerk to confirm the email is verified and matches, then
+  binds the grant to that account; it never moves to another account. Grants
+  in suspended or archived organizations stop working.
+- **What parents see.** Upcoming sessions (next 60 days, staff shown as first
+  name and last initial), active goals and goals mastered in the last 6 months
+  with a progress chart, and the current approved treatment plan.
+- **What they never see.** Session notes, billing, insurance, staff contact
+  details, other children, or anything in the staff app. Asking for a child
+  they have no access to returns "not found".
+- Staff can see whether each grant is still waiting for first sign-in and when
+  it was last viewed.
+
+**Not built yet:** e-signing consents, messaging the clinic, email
+notifications to parents, the mobile app.
 
 ## 6. Repository housekeeping
 

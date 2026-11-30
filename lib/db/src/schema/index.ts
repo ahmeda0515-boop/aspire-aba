@@ -17,3 +17,4 @@ export * from "./serviceAuthorizations";
 export * from "./serviceAuthorizationUsage";
 export * from "./authorizationNotifications";
 export * from "./appointments";
+export * from "./guardianAccess";

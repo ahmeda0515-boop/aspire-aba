@@ -1,20 +1,21 @@
 # Testing the build-out on Replit
 
-Branch: `feature/staff-hours` (contains all four features). Test in the Replit
+Branch: `feature/family-portal` (contains all five features). Test in the Replit
 **development** workspace, not the published app.
 
 ## 0. Setup (once)
 
 1. In Replit's Shell, get the branch:
    ```
-   git fetch origin && git checkout feature/staff-hours
+   git fetch origin && git checkout feature/family-portal
    ```
 2. Add the new learner columns to the **development** database. Without this
    step every learner page fails with "column does not exist":
    ```
    pnpm --filter @workspace/db run push
    ```
-   It should list 13 new columns on `clients` and nothing being dropped. If it
+   It should list 13 new columns on `clients` and a new `guardian_access`
+   table, and nothing being dropped. If it
    wants to drop or rename anything, stop and don't confirm.
 3. Run the app with the Run button and sign in as an organization admin.
 
@@ -78,6 +79,34 @@ session notes this month and last month, and one scheduled team meeting.
 - [ ] Not in the menu for a BCBA or RBT; `/app/reports/staff-hours` sends them
       home.
 
+## 5. Family portal
+
+You need a second email account you control (a personal Gmail works) to act
+as the parent. Use a test learner, not a real child.
+
+- [ ] As a BCBA, open the test learner. "Family portal access" says no one has
+      access. Click **Give access**: the form pre-fills from the guardian on
+      the profile. Enter your test email; a confirmation explains what the
+      parent will see. Confirm. It shows "Waiting for first sign-in".
+- [ ] Try the same email again: you get "already has portal access".
+- [ ] In a private window, sign up with the test email and verify it. You land
+      on the portal (not the "join a clinic" screen) and go straight to the
+      child's page.
+- [ ] The page shows upcoming sessions with staff as "First L.", active goals
+      with progress charts once there are 2+ sessions of data, recently
+      mastered goals, and the approved treatment plan.
+- [ ] Nothing from the staff app is visible: no session notes, insurance,
+      billing, or menu.
+- [ ] Change the number in the address bar to another learner's id: "This page
+      isn't available".
+- [ ] As the parent, go to `/app/learners`: you get the "join a clinic" screen
+      or are sent back to the portal, never learner data.
+- [ ] Back as the BCBA: the grant shows "Last viewed … ago". Click **Remove**.
+      Refresh the parent's window: the child is gone.
+- [ ] Give a second child access for the same email: the parent's portal home
+      lists both children.
+- [ ] As an RBT, the learner page has no "Family portal access" panel.
+
 ## When something is wrong
 
 Note the page, what you did, what you expected and what you saw (a screenshot
@@ -86,6 +115,6 @@ helps). Don't paste real client names or MA IDs into messages; describe them
 
 ## Before publishing
 
-Publishing applies the 13 new columns to the **production** database. They
-are all optional, so existing data is untouched, but take a database backup
-first.
+Publishing applies the 13 new columns and the new `guardian_access` table to
+the **production** database. Neither changes existing data, but take a
+database backup first.

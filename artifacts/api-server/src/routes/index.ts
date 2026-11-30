@@ -25,6 +25,8 @@ import authorizationsRouter from "./authorizations";
 import sessionNoteReportsRouter from "./sessionNoteReports";
 import billingWorksheetRouter from "./billingWorksheet";
 import staffHoursRouter from "./staffHours";
+import portalRouter from "./portal";
+import guardianAccessRouter from "./guardianAccess";
 import authorizationNotificationsRouter from "./authorizationNotifications";
 import appointmentsRouter from "./appointments";
 import appointmentRemindersRouter from "./appointmentReminders";
@@ -42,6 +44,9 @@ router.use(platformOrganizationsRouter);
 router.use(licensingProvisioningRouter);
 router.use(licensingWorkspaceRouter);
 router.use(invitationAcceptanceRouter);
+// Family portal: guardians are not organization members, so this must be
+// registered before any router that installs pathless requireTenant.
+router.use(portalRouter);
 
 router.use(dashboardRouter);
 router.use(clientsRouter);
@@ -65,6 +70,7 @@ router.use(staffInvitationsRouter);
 router.use(itpImportsRouter);
 router.use(billingWorksheetRouter);
 router.use(staffHoursRouter);
+router.use(guardianAccessRouter);
 router.use(sessionNoteReportsRouter);
 
 export default router;

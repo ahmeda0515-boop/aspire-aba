@@ -32,6 +32,8 @@ import ItpImportPage from '@/pages/app/ItpImportPage';
 import SessionNoteReportPage from '@/pages/app/SessionNoteReportPage';
 import BillingWorksheetPage from '@/pages/app/BillingWorksheetPage';
 import StaffHoursPage from '@/pages/app/StaffHoursPage';
+import PortalHomePage from '@/pages/portal/PortalHomePage';
+import PortalLearnerPage from '@/pages/portal/PortalLearnerPage';
 import SchedulePage from '@/pages/app/SchedulePage';
 import { setAuthTokenGetter as setGeneratedAuthTokenGetter } from '@workspace/api-client-react';
 
@@ -415,6 +417,18 @@ function AppRouter() {
             </Route>
             <Route path="/app/reports/staff-hours">
               <RequireAuth><StaffHoursPage /></RequireAuth>
+            </Route>
+
+            {/* Family portal (guardians; no clinic membership required) */}
+            <Route path="/portal">
+              <RequireAuth><PortalHomePage /></RequireAuth>
+            </Route>
+            <Route path="/portal/learners/:learnerId">
+              {(params) => (
+                <RequireAuth>
+                  <PortalLearnerPage learnerId={params.learnerId} />
+                </RequireAuth>
+              )}
             </Route>
 
             {/* Private organization licensing workspace */}

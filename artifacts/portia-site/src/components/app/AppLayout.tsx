@@ -11,7 +11,7 @@ import { useState, useEffect, useRef } from "react";
 import { usePendingNotifications } from "@/hooks/usePendingNotifications";
 import { PlatformAdminUnattachedView } from "./PlatformAdminUnattachedView";
 import { api } from "@/lib/api";
-import { useQueryClient, useMutation } from "@tanstack/react-query";
+import { useQueryClient, useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "@/hooks/use-toast";
 import {
   getGetAuthorizationNotificationsQueryKey,
@@ -183,6 +183,19 @@ export function AppLayout({ children, title, backHref, requireTenant = true }: A
 
   // Render blocked state if tenant is required but not active
   const shouldBlock = requireTenant && tenantState !== "active";
+
+  // A signed-in user with no clinic membership may be a parent with family
+  // portal access: send them to the portal instead of the "join a clinic" screen.
+  const portalLinks = useQuery({
+    queryKey: ["portal-me"],
+    queryFn: api.portal.me,
+    enabled: shouldBlock && tenantState === "unattached" && !platformAdmin,
+    staleTime: 60_000,
+  });
+  const hasPortalAccess = (portalLinks.data?.learners.length ?? 0) > 0;
+  useEffect(() => {
+    if (hasPortalAccess) navigate("/portal", { replace: true });
+  }, [hasPortalAccess, navigate]);
 
   return (
     <div className="flex h-screen bg-slate-50 overflow-hidden">

@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { api, APPOINTMENT_SERVICE_TYPE_LABELS, type Appointment, type Learner, type LearnerComplianceItem, type SessionNote, type TeamMember } from "@/lib/api";
 import { LearnerProfileCard } from "@/components/app/LearnerProfileCard";
+import { GuardianAccessPanel } from "@/components/app/GuardianAccessPanel";
 import { useAuth } from "@/lib/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { zonedDateTimeLabel } from "@/lib/schedule";
@@ -246,6 +247,7 @@ export default function LearnerDetailPage({ learnerId }: Props) {
                 compliance={compliance}
                 editHref={canManage ? `/app/learners/${id}/edit` : undefined}
               />
+              {canManage && <GuardianAccessPanel learner={learner} />}
 
               <div className="mt-4"><AuthorizationSummary learnerId={id} /></div>
 
