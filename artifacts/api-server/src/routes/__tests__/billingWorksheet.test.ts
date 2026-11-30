@@ -55,7 +55,7 @@ app.use((req: any, _res, next) => {
 app.use(router);
 
 const rbt = { id: "rbt-1", firstName: "Rita", lastName: "Tech", email: "rita@example.com" };
-const learner = { id: 10, name: "Learner One", dateOfBirth: "2021-04-02", diagnosis: "F84.0" };
+const learner = { id: 10, name: "Learner One", dateOfBirth: "2021-04-02", diagnosis: "F84.0", maMemberId: "00123456", primaryPayer: "MN Medical Assistance" };
 
 function noteRow(overrides: Record<string, unknown> = {}) {
   return {
@@ -124,6 +124,7 @@ describe("GET /reports/billing-worksheet", () => {
       noteId: 1,
       learnerName: "Learner One",
       learnerDiagnosis: "F84.0",
+      learnerMemberId: "00123456",
       providerName: "Rita Tech",
       providerRole: "rbt",
       billingCode: "97153",

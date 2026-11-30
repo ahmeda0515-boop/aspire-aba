@@ -1,4 +1,5 @@
-import { pgTable, serial, text, varchar, date, timestamp, integer, index } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, varchar, date, timestamp, integer, index, check } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { usersTable } from "./auth";
@@ -18,6 +19,26 @@ export const clientsTable = pgTable("clients", {
   dateOfBirth: date("date_of_birth", { mode: "string" }),
   diagnosis: text("diagnosis"),
   notes: text("notes"),
+
+  // Payer details used for billing. Hidden from RBTs (minimum necessary).
+  maMemberId: text("ma_member_id"),
+  primaryPayer: text("primary_payer"),
+  secondaryPayer: text("secondary_payer"),
+  secondaryMemberId: text("secondary_member_id"),
+
+  // Guardian contact.
+  guardianName: text("guardian_name"),
+  guardianRelationship: text("guardian_relationship"),
+  guardianPhone: text("guardian_phone"),
+  guardianEmail: text("guardian_email"),
+  preferredLanguage: text("preferred_language"), // english | somali | spanish | other
+
+  // EIDBI compliance dates. Due dates are derived, never stored.
+  cmdeDate: date("cmde_date", { mode: "string" }),
+  cmdeProvider: text("cmde_provider"),
+  itpEffectiveDate: date("itp_effective_date", { mode: "string" }),
+  consentSignedDate: date("consent_signed_date", { mode: "string" }),
+
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
@@ -25,6 +46,10 @@ export const clientsTable = pgTable("clients", {
     .$onUpdate(() => new Date()),
 }, (t) => [
   index("clients_organization_idx").on(t.organizationId),
+  check(
+    "clients_preferred_language_check",
+    sql`${t.preferredLanguage} IS NULL OR ${t.preferredLanguage} IN ('english', 'somali', 'spanish', 'other')`,
+  ),
 ]);
 
 export const insertClientSchema = createInsertSchema(clientsTable).omit({

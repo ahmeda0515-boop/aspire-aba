@@ -107,6 +107,8 @@ export const GetBillingWorksheetResponse = zod.object({
   "learnerName": zod.string(),
   "learnerDateOfBirth": zod.string().nullable(),
   "learnerDiagnosis": zod.string().nullable(),
+  "learnerMemberId": zod.string().nullable(),
+  "learnerPayer": zod.string().nullable(),
   "providerId": zod.string(),
   "providerName": zod.string(),
   "providerRole": zod.string().nullable(),
@@ -116,7 +118,7 @@ export const GetBillingWorksheetResponse = zod.object({
   "authorizationId": zod.number().nullable(),
   "payerReference": zod.string().nullable(),
   "authorizationRemainingUnits": zod.number().nullable(),
-  "issues": zod.array(zod.enum(['not_submitted', 'unsigned', 'missing_documentation', 'missing_duration', 'no_billing_code', 'multiple_billing_codes', 'no_authorization', 'authorization_exhausted'])),
+  "issues": zod.array(zod.enum(['not_submitted', 'unsigned', 'missing_documentation', 'missing_duration', 'no_billing_code', 'multiple_billing_codes', 'no_authorization', 'authorization_exhausted', 'missing_member_id'])),
   "ready": zod.boolean()
 })),
   "totals": zod.object({
@@ -134,7 +136,7 @@ export const GetBillingWorksheetResponse = zod.object({
   "readyUnits": zod.number()
 })),
   "byIssue": zod.array(zod.object({
-  "issue": zod.enum(['not_submitted', 'unsigned', 'missing_documentation', 'missing_duration', 'no_billing_code', 'multiple_billing_codes', 'no_authorization', 'authorization_exhausted']),
+  "issue": zod.enum(['not_submitted', 'unsigned', 'missing_documentation', 'missing_duration', 'no_billing_code', 'multiple_billing_codes', 'no_authorization', 'authorization_exhausted', 'missing_member_id']),
   "label": zod.string(),
   "lines": zod.number()
 }))
@@ -669,6 +671,19 @@ export const ListLearnersResponse = zod.object({
   "dateOfBirth": zod.string().nullish(),
   "diagnosis": zod.string().nullish(),
   "notes": zod.string().nullish(),
+  "maMemberId": zod.string().nullish(),
+  "primaryPayer": zod.string().nullish(),
+  "secondaryPayer": zod.string().nullish(),
+  "secondaryMemberId": zod.string().nullish(),
+  "guardianName": zod.string().nullish(),
+  "guardianRelationship": zod.string().nullish(),
+  "guardianPhone": zod.string().nullish(),
+  "guardianEmail": zod.string().nullish(),
+  "cmdeProvider": zod.string().nullish(),
+  "preferredLanguage": zod.union([zod.literal('english'),zod.literal('somali'),zod.literal('spanish'),zod.literal('other'),zod.literal(null)]).nullish(),
+  "cmdeDate": zod.coerce.date().nullish(),
+  "itpEffectiveDate": zod.coerce.date().nullish(),
+  "consentSignedDate": zod.coerce.date().nullish(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 }))
@@ -689,7 +704,20 @@ export const CreateLearnerBody = zod.object({
   "name": zod.string().min(1),
   "dateOfBirth": zod.string().optional(),
   "diagnosis": zod.string().optional(),
-  "notes": zod.string().optional()
+  "notes": zod.string().optional(),
+  "maMemberId": zod.string().nullish(),
+  "primaryPayer": zod.string().nullish(),
+  "secondaryPayer": zod.string().nullish(),
+  "secondaryMemberId": zod.string().nullish(),
+  "guardianName": zod.string().nullish(),
+  "guardianRelationship": zod.string().nullish(),
+  "guardianPhone": zod.string().nullish(),
+  "guardianEmail": zod.string().nullish(),
+  "cmdeProvider": zod.string().nullish(),
+  "preferredLanguage": zod.union([zod.literal('english'),zod.literal('somali'),zod.literal('spanish'),zod.literal('other'),zod.literal(null)]).nullish(),
+  "cmdeDate": zod.coerce.date().nullish(),
+  "itpEffectiveDate": zod.coerce.date().nullish(),
+  "consentSignedDate": zod.coerce.date().nullish()
 })
 
 export const CreateLearnerResponse = zod.object({
@@ -700,9 +728,53 @@ export const CreateLearnerResponse = zod.object({
   "dateOfBirth": zod.string().nullish(),
   "diagnosis": zod.string().nullish(),
   "notes": zod.string().nullish(),
+  "maMemberId": zod.string().nullish(),
+  "primaryPayer": zod.string().nullish(),
+  "secondaryPayer": zod.string().nullish(),
+  "secondaryMemberId": zod.string().nullish(),
+  "guardianName": zod.string().nullish(),
+  "guardianRelationship": zod.string().nullish(),
+  "guardianPhone": zod.string().nullish(),
+  "guardianEmail": zod.string().nullish(),
+  "cmdeProvider": zod.string().nullish(),
+  "preferredLanguage": zod.union([zod.literal('english'),zod.literal('somali'),zod.literal('spanish'),zod.literal('other'),zod.literal(null)]).nullish(),
+  "cmdeDate": zod.coerce.date().nullish(),
+  "itpEffectiveDate": zod.coerce.date().nullish(),
+  "consentSignedDate": zod.coerce.date().nullish(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
+}),
+  "compliance": zod.array(zod.object({
+  "item": zod.enum(['cmde', 'itp_review', 'consent', 'ma_member_id']),
+  "label": zod.string(),
+  "status": zod.enum(['ok', 'due_soon', 'overdue', 'missing']),
+  "lastDate": zod.coerce.date().nullable(),
+  "dueDate": zod.coerce.date().nullable(),
+  "daysUntilDue": zod.number().nullable()
+})).optional().describe('CMDE, ITP review, consent and MA ID status. Only returned to BCBAs and administrators.')
 })
+
+
+/**
+ * @summary Learners with CMDE, ITP review, consent or MA ID items needing attention (BCBA/admin only)
+ */
+export const ListLearnerComplianceHeader = zod.object({
+  "Authorization": zod.string().optional().describe('Opaque session token — Bearer <sid>.')
+})
+
+export const ListLearnerComplianceResponse = zod.object({
+  "learners": zod.array(zod.object({
+  "learnerId": zod.number(),
+  "learnerName": zod.string(),
+  "items": zod.array(zod.object({
+  "item": zod.enum(['cmde', 'itp_review', 'consent', 'ma_member_id']),
+  "label": zod.string(),
+  "status": zod.enum(['ok', 'due_soon', 'overdue', 'missing']),
+  "lastDate": zod.coerce.date().nullable(),
+  "dueDate": zod.coerce.date().nullable(),
+  "daysUntilDue": zod.number().nullable()
+}))
+}))
 })
 
 
@@ -725,9 +797,30 @@ export const GetLearnerResponse = zod.object({
   "dateOfBirth": zod.string().nullish(),
   "diagnosis": zod.string().nullish(),
   "notes": zod.string().nullish(),
+  "maMemberId": zod.string().nullish(),
+  "primaryPayer": zod.string().nullish(),
+  "secondaryPayer": zod.string().nullish(),
+  "secondaryMemberId": zod.string().nullish(),
+  "guardianName": zod.string().nullish(),
+  "guardianRelationship": zod.string().nullish(),
+  "guardianPhone": zod.string().nullish(),
+  "guardianEmail": zod.string().nullish(),
+  "cmdeProvider": zod.string().nullish(),
+  "preferredLanguage": zod.union([zod.literal('english'),zod.literal('somali'),zod.literal('spanish'),zod.literal('other'),zod.literal(null)]).nullish(),
+  "cmdeDate": zod.coerce.date().nullish(),
+  "itpEffectiveDate": zod.coerce.date().nullish(),
+  "consentSignedDate": zod.coerce.date().nullish(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
-})
+}),
+  "compliance": zod.array(zod.object({
+  "item": zod.enum(['cmde', 'itp_review', 'consent', 'ma_member_id']),
+  "label": zod.string(),
+  "status": zod.enum(['ok', 'due_soon', 'overdue', 'missing']),
+  "lastDate": zod.coerce.date().nullable(),
+  "dueDate": zod.coerce.date().nullable(),
+  "daysUntilDue": zod.number().nullable()
+})).optional().describe('CMDE, ITP review, consent and MA ID status. Only returned to BCBAs and administrators.')
 })
 
 
@@ -749,7 +842,20 @@ export const UpdateLearnerBody = zod.object({
   "name": zod.string().min(1).optional(),
   "dateOfBirth": zod.string().nullish(),
   "diagnosis": zod.string().nullish(),
-  "notes": zod.string().nullish()
+  "notes": zod.string().nullish(),
+  "maMemberId": zod.string().nullish(),
+  "primaryPayer": zod.string().nullish(),
+  "secondaryPayer": zod.string().nullish(),
+  "secondaryMemberId": zod.string().nullish(),
+  "guardianName": zod.string().nullish(),
+  "guardianRelationship": zod.string().nullish(),
+  "guardianPhone": zod.string().nullish(),
+  "guardianEmail": zod.string().nullish(),
+  "cmdeProvider": zod.string().nullish(),
+  "preferredLanguage": zod.union([zod.literal('english'),zod.literal('somali'),zod.literal('spanish'),zod.literal('other'),zod.literal(null)]).nullish(),
+  "cmdeDate": zod.coerce.date().nullish(),
+  "itpEffectiveDate": zod.coerce.date().nullish(),
+  "consentSignedDate": zod.coerce.date().nullish()
 })
 
 export const UpdateLearnerResponse = zod.object({
@@ -760,9 +866,30 @@ export const UpdateLearnerResponse = zod.object({
   "dateOfBirth": zod.string().nullish(),
   "diagnosis": zod.string().nullish(),
   "notes": zod.string().nullish(),
+  "maMemberId": zod.string().nullish(),
+  "primaryPayer": zod.string().nullish(),
+  "secondaryPayer": zod.string().nullish(),
+  "secondaryMemberId": zod.string().nullish(),
+  "guardianName": zod.string().nullish(),
+  "guardianRelationship": zod.string().nullish(),
+  "guardianPhone": zod.string().nullish(),
+  "guardianEmail": zod.string().nullish(),
+  "cmdeProvider": zod.string().nullish(),
+  "preferredLanguage": zod.union([zod.literal('english'),zod.literal('somali'),zod.literal('spanish'),zod.literal('other'),zod.literal(null)]).nullish(),
+  "cmdeDate": zod.coerce.date().nullish(),
+  "itpEffectiveDate": zod.coerce.date().nullish(),
+  "consentSignedDate": zod.coerce.date().nullish(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
-})
+}),
+  "compliance": zod.array(zod.object({
+  "item": zod.enum(['cmde', 'itp_review', 'consent', 'ma_member_id']),
+  "label": zod.string(),
+  "status": zod.enum(['ok', 'due_soon', 'overdue', 'missing']),
+  "lastDate": zod.coerce.date().nullable(),
+  "dueDate": zod.coerce.date().nullable(),
+  "daysUntilDue": zod.number().nullable()
+})).optional().describe('CMDE, ITP review, consent and MA ID status. Only returned to BCBAs and administrators.')
 })
 
 

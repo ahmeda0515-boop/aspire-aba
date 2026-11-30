@@ -21,7 +21,8 @@ export type BillingIssue =
   | "no_billing_code"
   | "multiple_billing_codes"
   | "no_authorization"
-  | "authorization_exhausted";
+  | "authorization_exhausted"
+  | "missing_member_id";
 
 export const BILLING_ISSUE_LABELS: Record<BillingIssue, string> = {
   not_submitted: "Note not submitted",
@@ -32,6 +33,7 @@ export const BILLING_ISSUE_LABELS: Record<BillingIssue, string> = {
   multiple_billing_codes: "Several codes on one note: split the minutes before billing",
   no_authorization: "No active authorization covers this code and date",
   authorization_exhausted: "Authorization has no units left",
+  missing_member_id: "Learner has no MA member ID",
 };
 
 export type WorksheetNote = {
@@ -41,6 +43,8 @@ export type WorksheetNote = {
   learnerName: string;
   learnerDateOfBirth: string | null;
   learnerDiagnosis: string | null;
+  learnerMemberId: string | null;
+  learnerPayer: string | null;
   providerId: string;
   providerName: string;
   providerRole: string | null;
@@ -65,6 +69,8 @@ export type BillingWorksheetLine = {
   learnerName: string;
   learnerDateOfBirth: string | null;
   learnerDiagnosis: string | null;
+  learnerMemberId: string | null;
+  learnerPayer: string | null;
   providerId: string;
   providerName: string;
   providerRole: string | null;
@@ -147,6 +153,7 @@ export function buildBillingWorksheet(
     if (minutes == null) issues.push("missing_duration");
     if (codes.length === 0) issues.push("no_billing_code");
     if (codes.length > 1) issues.push("multiple_billing_codes");
+    if (isBlank(note.learnerMemberId)) issues.push("missing_member_id");
 
     const billingCode = codes.length === 1 ? codes[0] : codes.length > 1 ? codes.join(", ") : null;
     let authorization: WorksheetAuthorization | undefined;
@@ -173,6 +180,8 @@ export function buildBillingWorksheet(
       learnerName: note.learnerName,
       learnerDateOfBirth: note.learnerDateOfBirth,
       learnerDiagnosis: note.learnerDiagnosis,
+      learnerMemberId: note.learnerMemberId,
+      learnerPayer: note.learnerPayer,
       providerId: note.providerId,
       providerName: note.providerName,
       providerRole: note.providerRole,

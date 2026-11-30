@@ -278,6 +278,19 @@ export interface ErrorEnvelope {
   error: string;
 }
 
+/**
+ * @nullable
+ */
+export type LearnerPreferredLanguage = typeof LearnerPreferredLanguage[keyof typeof LearnerPreferredLanguage] | null;
+
+
+export const LearnerPreferredLanguage = {
+  english: 'english',
+  somali: 'somali',
+  spanish: 'spanish',
+  other: 'other',
+} as const;
+
 export interface Learner {
   id: number;
   therapistId: string;
@@ -288,17 +301,100 @@ export interface Learner {
   diagnosis?: string | null;
   /** @nullable */
   notes?: string | null;
+  /** @nullable */
+  maMemberId?: string | null;
+  /** @nullable */
+  primaryPayer?: string | null;
+  /** @nullable */
+  secondaryPayer?: string | null;
+  /** @nullable */
+  secondaryMemberId?: string | null;
+  /** @nullable */
+  guardianName?: string | null;
+  /** @nullable */
+  guardianRelationship?: string | null;
+  /** @nullable */
+  guardianPhone?: string | null;
+  /** @nullable */
+  guardianEmail?: string | null;
+  /** @nullable */
+  cmdeProvider?: string | null;
+  /** @nullable */
+  preferredLanguage?: LearnerPreferredLanguage;
+  /** @nullable */
+  cmdeDate?: string | null;
+  /** @nullable */
+  itpEffectiveDate?: string | null;
+  /** @nullable */
+  consentSignedDate?: string | null;
   createdAt: string;
   updatedAt: string;
 }
 
+export type LearnerComplianceItemItem = typeof LearnerComplianceItemItem[keyof typeof LearnerComplianceItemItem];
+
+
+export const LearnerComplianceItemItem = {
+  cmde: 'cmde',
+  itp_review: 'itp_review',
+  consent: 'consent',
+  ma_member_id: 'ma_member_id',
+} as const;
+
+export type LearnerComplianceItemStatus = typeof LearnerComplianceItemStatus[keyof typeof LearnerComplianceItemStatus];
+
+
+export const LearnerComplianceItemStatus = {
+  ok: 'ok',
+  due_soon: 'due_soon',
+  overdue: 'overdue',
+  missing: 'missing',
+} as const;
+
+export interface LearnerComplianceItem {
+  item: LearnerComplianceItemItem;
+  label: string;
+  status: LearnerComplianceItemStatus;
+  /** @nullable */
+  lastDate: string | null;
+  /** @nullable */
+  dueDate: string | null;
+  /** @nullable */
+  daysUntilDue: number | null;
+}
+
 export interface LearnerResponse {
   learner: Learner;
+  /** CMDE, ITP review, consent and MA ID status. Only returned to BCBAs and administrators. */
+  compliance?: LearnerComplianceItem[];
+}
+
+export type LearnerComplianceListLearnersItem = {
+  learnerId: number;
+  learnerName: string;
+  items: LearnerComplianceItem[];
+};
+
+export interface LearnerComplianceList {
+  learners: LearnerComplianceListLearnersItem[];
 }
 
 export interface LearnerList {
   learners: Learner[];
 }
+
+/**
+ * @nullable
+ */
+export type CreateLearnerBodyPreferredLanguage = typeof CreateLearnerBodyPreferredLanguage[keyof typeof CreateLearnerBodyPreferredLanguage] | null;
+
+
+export const CreateLearnerBodyPreferredLanguage = {
+  english: 'english',
+  somali: 'somali',
+  spanish: 'spanish',
+  other: 'other',
+} as const;
 
 export interface CreateLearnerBody {
   /** @minLength 1 */
@@ -306,7 +402,46 @@ export interface CreateLearnerBody {
   dateOfBirth?: string;
   diagnosis?: string;
   notes?: string;
+  /** @nullable */
+  maMemberId?: string | null;
+  /** @nullable */
+  primaryPayer?: string | null;
+  /** @nullable */
+  secondaryPayer?: string | null;
+  /** @nullable */
+  secondaryMemberId?: string | null;
+  /** @nullable */
+  guardianName?: string | null;
+  /** @nullable */
+  guardianRelationship?: string | null;
+  /** @nullable */
+  guardianPhone?: string | null;
+  /** @nullable */
+  guardianEmail?: string | null;
+  /** @nullable */
+  cmdeProvider?: string | null;
+  /** @nullable */
+  preferredLanguage?: CreateLearnerBodyPreferredLanguage;
+  /** @nullable */
+  cmdeDate?: string | null;
+  /** @nullable */
+  itpEffectiveDate?: string | null;
+  /** @nullable */
+  consentSignedDate?: string | null;
 }
+
+/**
+ * @nullable
+ */
+export type UpdateLearnerBodyPreferredLanguage = typeof UpdateLearnerBodyPreferredLanguage[keyof typeof UpdateLearnerBodyPreferredLanguage] | null;
+
+
+export const UpdateLearnerBodyPreferredLanguage = {
+  english: 'english',
+  somali: 'somali',
+  spanish: 'spanish',
+  other: 'other',
+} as const;
 
 export interface UpdateLearnerBody {
   /** @minLength 1 */
@@ -317,6 +452,32 @@ export interface UpdateLearnerBody {
   diagnosis?: string | null;
   /** @nullable */
   notes?: string | null;
+  /** @nullable */
+  maMemberId?: string | null;
+  /** @nullable */
+  primaryPayer?: string | null;
+  /** @nullable */
+  secondaryPayer?: string | null;
+  /** @nullable */
+  secondaryMemberId?: string | null;
+  /** @nullable */
+  guardianName?: string | null;
+  /** @nullable */
+  guardianRelationship?: string | null;
+  /** @nullable */
+  guardianPhone?: string | null;
+  /** @nullable */
+  guardianEmail?: string | null;
+  /** @nullable */
+  cmdeProvider?: string | null;
+  /** @nullable */
+  preferredLanguage?: UpdateLearnerBodyPreferredLanguage;
+  /** @nullable */
+  cmdeDate?: string | null;
+  /** @nullable */
+  itpEffectiveDate?: string | null;
+  /** @nullable */
+  consentSignedDate?: string | null;
 }
 
 /**
@@ -687,6 +848,7 @@ export const BillingIssue = {
   multiple_billing_codes: 'multiple_billing_codes',
   no_authorization: 'no_authorization',
   authorization_exhausted: 'authorization_exhausted',
+  missing_member_id: 'missing_member_id',
 } as const;
 
 export interface BillingWorksheetLine {
@@ -698,6 +860,10 @@ export interface BillingWorksheetLine {
   learnerDateOfBirth: string | null;
   /** @nullable */
   learnerDiagnosis: string | null;
+  /** @nullable */
+  learnerMemberId: string | null;
+  /** @nullable */
+  learnerPayer: string | null;
   providerId: string;
   providerName: string;
   /** @nullable */

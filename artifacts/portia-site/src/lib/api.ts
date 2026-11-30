@@ -232,6 +232,33 @@ export type LicensingWorkspace = {
   createdAt: string;
 };
 
+export type PreferredLanguage = "english" | "somali" | "spanish" | "other";
+
+export const PREFERRED_LANGUAGE_LABELS: Record<PreferredLanguage, string> = {
+  english: "English",
+  somali: "Somali",
+  spanish: "Spanish",
+  other: "Other",
+};
+
+/** Editable payer, guardian and EIDBI compliance fields on a learner. */
+export type LearnerProfile = {
+  /** Payer fields are omitted from the API response for RBTs. */
+  maMemberId?: string | null;
+  primaryPayer?: string | null;
+  secondaryPayer?: string | null;
+  secondaryMemberId?: string | null;
+  guardianName: string | null;
+  guardianRelationship: string | null;
+  guardianPhone: string | null;
+  guardianEmail: string | null;
+  preferredLanguage: PreferredLanguage | null;
+  cmdeDate: string | null;
+  cmdeProvider: string | null;
+  itpEffectiveDate: string | null;
+  consentSignedDate: string | null;
+};
+
 export type Learner = {
   id: number;
   therapistId: string;
@@ -241,7 +268,31 @@ export type Learner = {
   notes: string | null;
   createdAt: string;
   updatedAt: string;
+} & LearnerProfile;
+
+export type ComplianceStatus = "ok" | "due_soon" | "overdue" | "missing";
+
+export type LearnerComplianceItem = {
+  item: "cmde" | "itp_review" | "consent" | "ma_member_id";
+  label: string;
+  status: ComplianceStatus;
+  lastDate: string | null;
+  dueDate: string | null;
+  daysUntilDue: number | null;
 };
+
+export type LearnerComplianceSummary = {
+  learnerId: number;
+  learnerName: string;
+  items: LearnerComplianceItem[];
+};
+
+type LearnerWrite = {
+  name: string;
+  dateOfBirth: string | null;
+  diagnosis: string | null;
+  notes: string | null;
+} & { [K in keyof LearnerProfile]-?: LearnerProfile[K] };
 
 /** @deprecated use Learner */
 export type Client = Learner;
@@ -706,10 +757,11 @@ export const api = {
   },
   learners: {
     list: () => request<{ learners: Learner[] }>("/learners"),
-    get: (id: number) => request<{ learner: Learner }>(`/learners/${id}`),
+    get: (id: number) => request<{ learner: Learner; compliance?: LearnerComplianceItem[] }>(`/learners/${id}`),
+    compliance: () => request<{ learners: LearnerComplianceSummary[] }>("/learners/compliance"),
     create: (data: { name: string; dateOfBirth?: string; diagnosis?: string; notes?: string }) =>
       request<{ learner: Learner }>("/learners", { method: "POST", body: JSON.stringify(data) }),
-    update: (id: number, data: Partial<{ name: string; dateOfBirth: string | null; diagnosis: string | null; notes: string | null }>) =>
+    update: (id: number, data: Partial<LearnerWrite>) =>
       request<{ learner: Learner }>(`/learners/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
     delete: (id: number) => request<void>(`/learners/${id}`, { method: "DELETE" }),
     appointments: (id: number, params: { from: string; to: string }) => {

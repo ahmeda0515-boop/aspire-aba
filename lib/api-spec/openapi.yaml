@@ -624,6 +624,33 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
 
+  /learners/compliance:
+    get:
+      tags: [Learners]
+      operationId: listLearnerCompliance
+      summary: Learners with CMDE, ITP review, consent or MA ID items needing attention (BCBA/admin only)
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+      responses:
+        '200':
+          description: Learners with overdue, missing, or due-within-30-days items, most urgent item first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LearnerComplianceList'
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: BCBA or organization-administrator access required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+
   /learners/{id}:
     get:
       tags: [Learners]
@@ -2286,6 +2313,37 @@ components:
           type: [string, 'null']
         notes:
           type: [string, 'null']
+        # Payer fields are omitted for RBTs.
+        maMemberId:
+          type: [string, 'null']
+        primaryPayer:
+          type: [string, 'null']
+        secondaryPayer:
+          type: [string, 'null']
+        secondaryMemberId:
+          type: [string, 'null']
+        guardianName:
+          type: [string, 'null']
+        guardianRelationship:
+          type: [string, 'null']
+        guardianPhone:
+          type: [string, 'null']
+        guardianEmail:
+          type: [string, 'null']
+        cmdeProvider:
+          type: [string, 'null']
+        preferredLanguage:
+          type: [string, 'null']
+          enum: [english, somali, spanish, other, null]
+        cmdeDate:
+          type: [string, 'null']
+          format: date
+        itpEffectiveDate:
+          type: [string, 'null']
+          format: date
+        consentSignedDate:
+          type: [string, 'null']
+          format: date
         createdAt:
           type: string
           format: date-time
@@ -2298,6 +2356,49 @@ components:
       properties:
         learner:
           $ref: '#/components/schemas/Learner'
+        compliance:
+          type: array
+          description: CMDE, ITP review, consent and MA ID status. Only returned to BCBAs and administrators.
+          items:
+            $ref: '#/components/schemas/LearnerComplianceItem'
+    LearnerComplianceItem:
+      type: object
+      required: [item, label, status, lastDate, dueDate, daysUntilDue]
+      properties:
+        item:
+          type: string
+          enum: [cmde, itp_review, consent, ma_member_id]
+        label:
+          type: string
+        status:
+          type: string
+          enum: [ok, due_soon, overdue, missing]
+        lastDate:
+          type: [string, 'null']
+          format: date
+        dueDate:
+          type: [string, 'null']
+          format: date
+        daysUntilDue:
+          type: [integer, 'null']
+    LearnerComplianceList:
+      type: object
+      required: [learners]
+      properties:
+        learners:
+          type: array
+          items:
+            type: object
+            required: [learnerId, learnerName, items]
+            properties:
+              learnerId:
+                type: integer
+              learnerName:
+                type: string
+              items:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LearnerComplianceItem'
     LearnerList:
       type: object
       required: [learners]
@@ -2319,6 +2420,36 @@ components:
           type: string
         notes:
           type: string
+        maMemberId:
+          type: [string, 'null']
+        primaryPayer:
+          type: [string, 'null']
+        secondaryPayer:
+          type: [string, 'null']
+        secondaryMemberId:
+          type: [string, 'null']
+        guardianName:
+          type: [string, 'null']
+        guardianRelationship:
+          type: [string, 'null']
+        guardianPhone:
+          type: [string, 'null']
+        guardianEmail:
+          type: [string, 'null']
+        cmdeProvider:
+          type: [string, 'null']
+        preferredLanguage:
+          type: [string, 'null']
+          enum: [english, somali, spanish, other, null]
+        cmdeDate:
+          type: [string, 'null']
+          format: date
+        itpEffectiveDate:
+          type: [string, 'null']
+          format: date
+        consentSignedDate:
+          type: [string, 'null']
+          format: date
     UpdateLearnerBody:
       type: object
       properties:
@@ -2331,6 +2462,36 @@ components:
           type: [string, 'null']
         notes:
           type: [string, 'null']
+        maMemberId:
+          type: [string, 'null']
+        primaryPayer:
+          type: [string, 'null']
+        secondaryPayer:
+          type: [string, 'null']
+        secondaryMemberId:
+          type: [string, 'null']
+        guardianName:
+          type: [string, 'null']
+        guardianRelationship:
+          type: [string, 'null']
+        guardianPhone:
+          type: [string, 'null']
+        guardianEmail:
+          type: [string, 'null']
+        cmdeProvider:
+          type: [string, 'null']
+        preferredLanguage:
+          type: [string, 'null']
+          enum: [english, somali, spanish, other, null]
+        cmdeDate:
+          type: [string, 'null']
+          format: date
+        itpEffectiveDate:
+          type: [string, 'null']
+          format: date
+        consentSignedDate:
+          type: [string, 'null']
+          format: date
 
     LearnerNote:
       type: object
@@ -2799,7 +2960,7 @@ components:
             $ref: '#/components/schemas/SessionNote'
     BillingIssue:
       type: string
-      enum: [not_submitted, unsigned, missing_documentation, missing_duration, no_billing_code, multiple_billing_codes, no_authorization, authorization_exhausted]
+      enum: [not_submitted, unsigned, missing_documentation, missing_duration, no_billing_code, multiple_billing_codes, no_authorization, authorization_exhausted, missing_member_id]
     BillingWorksheet:
       type: object
       required: [lines, totals]
@@ -2812,7 +2973,7 @@ components:
           $ref: '#/components/schemas/BillingWorksheetTotals'
     BillingWorksheetLine:
       type: object
-      required: [noteId, sessionDate, learnerId, learnerName, learnerDateOfBirth, learnerDiagnosis, providerId, providerName, providerRole, billingCode, minutes, units, authorizationId, payerReference, authorizationRemainingUnits, issues, ready]
+      required: [noteId, sessionDate, learnerId, learnerName, learnerDateOfBirth, learnerDiagnosis, learnerMemberId, learnerPayer, providerId, providerName, providerRole, billingCode, minutes, units, authorizationId, payerReference, authorizationRemainingUnits, issues, ready]
       properties:
         noteId:
           type: integer
@@ -2826,6 +2987,10 @@ components:
         learnerDateOfBirth:
           type: [string, 'null']
         learnerDiagnosis:
+          type: [string, 'null']
+        learnerMemberId:
+          type: [string, 'null']
+        learnerPayer:
           type: [string, 'null']
         providerId:
           type: string

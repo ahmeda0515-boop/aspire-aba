@@ -54,6 +54,7 @@ import type {
   ItpImportDraft,
   ItpImportPreview,
   LearnerAuthorizationUtilization,
+  LearnerComplianceList,
   LearnerList,
   LearnerNoteList,
   LearnerNoteResponse,
@@ -1640,6 +1641,83 @@ export const useCreateLearner = <TError = ErrorType<ErrorEnvelope>,
       > => {
       return useMutation(getCreateLearnerMutationOptions(options));
     }
+
+export const getListLearnerComplianceUrl = () => {
+
+
+
+
+  return `/api/learners/compliance`
+}
+
+/**
+ * @summary Learners with CMDE, ITP review, consent or MA ID items needing attention (BCBA/admin only)
+ */
+export const listLearnerCompliance = async ( options?: RequestInit): Promise<LearnerComplianceList> => {
+
+  return customFetch<LearnerComplianceList>(getListLearnerComplianceUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListLearnerComplianceQueryKey = () => {
+    return [
+    `/api/learners/compliance`
+    ] as const;
+    }
+
+
+export const getListLearnerComplianceQueryOptions = <TData = Awaited<ReturnType<typeof listLearnerCompliance>>, TError = ErrorType<ErrorEnvelope>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listLearnerCompliance>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListLearnerComplianceQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listLearnerCompliance>>> = ({ signal }) => listLearnerCompliance({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listLearnerCompliance>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListLearnerComplianceQueryResult = NonNullable<Awaited<ReturnType<typeof listLearnerCompliance>>>
+export type ListLearnerComplianceQueryError = ErrorType<ErrorEnvelope>
+
+
+/**
+ * @summary Learners with CMDE, ITP review, consent or MA ID items needing attention (BCBA/admin only)
+ */
+
+export function useListLearnerCompliance<TData = Awaited<ReturnType<typeof listLearnerCompliance>>, TError = ErrorType<ErrorEnvelope>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listLearnerCompliance>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListLearnerComplianceQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetLearnerUrl = (id: number,) => {
 

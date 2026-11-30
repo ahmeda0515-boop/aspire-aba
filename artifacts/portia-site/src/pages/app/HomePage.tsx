@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DashboardAuthorizationUtilization } from "@/components/app/DashboardAuthorizationUtilization";
+import { DashboardLearnerCompliance } from "@/components/app/DashboardLearnerCompliance";
 
 import {
   LineChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -714,6 +715,8 @@ export default function HomePage() {
             </div>
           </div>
         )}
+
+        {canManage && <DashboardLearnerCompliance />}
 
         {/* ── Learner progress grid ────────────────────────────────────────── */}
         <div>

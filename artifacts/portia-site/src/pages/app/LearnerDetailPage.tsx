@@ -4,7 +4,8 @@ import { AppLayout } from "@/components/app/AppLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { api, APPOINTMENT_SERVICE_TYPE_LABELS, type Appointment, type Learner, type SessionNote, type TeamMember } from "@/lib/api";
+import { api, APPOINTMENT_SERVICE_TYPE_LABELS, type Appointment, type Learner, type LearnerComplianceItem, type SessionNote, type TeamMember } from "@/lib/api";
+import { LearnerProfileCard } from "@/components/app/LearnerProfileCard";
 import { useAuth } from "@/lib/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { zonedDateTimeLabel } from "@/lib/schedule";
@@ -57,6 +58,7 @@ export default function LearnerDetailPage({ learnerId }: Props) {
   const id = parseInt(learnerId, 10);
   const [, navigate] = useLocation();
   const [learner, setLearner] = useState<Learner | null>(null);
+  const [compliance, setCompliance] = useState<LearnerComplianceItem[] | undefined>(undefined);
   const [notes, setNotes] = useState<SessionNote[]>([]);
   const [assigned, setAssigned] = useState<TeamMember[]>([]);
   const [allMembers, setAllMembers] = useState<TeamMember[]>([]);
@@ -86,6 +88,7 @@ export default function LearnerDetailPage({ learnerId }: Props) {
     ])
       .then(([l, n, a, t]) => {
         setLearner(l.learner);
+        setCompliance(l.compliance);
         setNotes([...n.notes].reverse());
         setAssigned(a.therapists);
         setAllMembers(t.members);
@@ -238,6 +241,12 @@ export default function LearnerDetailPage({ learnerId }: Props) {
               )}
 
               {/* Assigned behavior technicians */}
+              <LearnerProfileCard
+                learner={learner}
+                compliance={compliance}
+                editHref={canManage ? `/app/learners/${id}/edit` : undefined}
+              />
+
               <div className="mt-4"><AuthorizationSummary learnerId={id} /></div>
 
               {/* Assigned behavior technicians */}

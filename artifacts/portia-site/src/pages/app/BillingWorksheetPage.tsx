@@ -24,6 +24,7 @@ const ISSUE_LABELS: Record<string, string> = {
   multiple_billing_codes: "Several codes",
   no_authorization: "No authorization",
   authorization_exhausted: "Auth used up",
+  missing_member_id: "No MA ID",
 };
 
 type View = "all" | "ready" | "blocked";
@@ -72,12 +73,13 @@ export default function BillingWorksheetPage() {
   const downloadCsv = (rows: BillingWorksheetLine[], label: string) => {
     if (rows.length === 0) return;
     const headers = [
-      "Date of service", "Learner", "Learner DOB", "Diagnosis", "Provider", "Provider role",
+      "Date of service", "Learner", "Learner DOB", "Diagnosis", "MA member ID", "Payer", "Provider", "Provider role",
       "Billing code", "Minutes", "Units", "Payer reference", "Authorization ID",
       "Auth units remaining", "Ready to bill", "Issues", "Note ID",
     ];
     const body = rows.map((line) => [
       line.sessionDate, line.learnerName, line.learnerDateOfBirth, line.learnerDiagnosis,
+      line.learnerMemberId, line.learnerPayer,
       line.providerName, line.providerRole, line.billingCode,
       line.minutes?.toString() ?? null, line.units?.toString() ?? null,
       line.payerReference, line.authorizationId?.toString() ?? null,

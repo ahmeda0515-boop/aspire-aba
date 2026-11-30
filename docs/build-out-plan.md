@@ -22,20 +22,24 @@ anywhere.
 **For the owner to confirm:** that the half-unit rounding matches how MN
 Medicaid and your biller count EIDBI units.
 
-## 2. Learner payer and compliance profile
+## 2. Learner payer and compliance profile: done on `feature/learner-profile`
 
-The `clients` table only has name, date of birth, diagnosis and notes. Billing
-and DHS audits need, per learner:
+Learners now carry MA member ID, primary and secondary payer, guardian
+contact, preferred language (English, Somali, Spanish, other), CMDE date and
+provider, ITP effective or last review date, and consent date
+(migration `0023_learner_profile.sql`, additive and nullable).
 
-- Medical Assistance (MA) member ID, payer / health plan, and secondary insurance
-- Guardian name, phone, email, and preferred language (English, Somali, Spanish)
-- CMDE date and CMDE provider, with the 3-year re-evaluation due date
-- ITP effective date and 6-month progress review due date
-- Signed consent and release-of-information dates
+- The edit page has Guardian, Insurance and EIDBI compliance sections.
+- The learner page shows guardian contact, insurance, and each compliance
+  item as ok, due within 30 days, overdue, or missing.
+- The home page lists every learner with something overdue, missing, or due
+  soon (BCBA/admin).
+- The billing worksheet adds MA member ID and payer columns and blocks lines
+  for learners with no MA ID.
+- Payer fields are removed from API responses for RBTs.
 
-Add these with a migration, show them on the learner page, add them to the
-billing worksheet, and put "due in 30 days / overdue" alerts on the home
-dashboard.
+**For the owner to confirm:** CMDE every 3 years and ITP progress review every
+6 months (`artifacts/api-server/src/lib/learnerCompliance.ts`).
 
 ## 3. 1:16 supervision mandate from real hours
 

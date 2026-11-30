@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { api, type Learner } from "@/lib/api";
+import { api, PREFERRED_LANGUAGE_LABELS, type Learner, type PreferredLanguage } from "@/lib/api";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Save, Loader2, Trash2 } from "lucide-react";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -13,6 +14,42 @@ import {
 } from "@/components/ui/alert-dialog";
 
 interface Props { learnerId: string }
+
+const PROFILE_FIELDS = [
+  "guardianName", "guardianRelationship", "guardianPhone", "guardianEmail", "preferredLanguage",
+  "maMemberId", "primaryPayer", "secondaryPayer", "secondaryMemberId",
+  "cmdeDate", "cmdeProvider", "itpEffectiveDate", "consentSignedDate",
+] as const;
+type ProfileField = (typeof PROFILE_FIELDS)[number];
+const PAYER_FIELDS: readonly ProfileField[] = ["maMemberId", "primaryPayer", "secondaryPayer", "secondaryMemberId"];
+const emptyProfile = Object.fromEntries(PROFILE_FIELDS.map((field) => [field, ""])) as Record<ProfileField, string>;
+
+function ProfileSection({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <fieldset className="space-y-3 border-t border-border pt-5">
+      <legend className="text-sm font-bold text-foreground">{title}</legend>
+      {hint && <p className="text-xs text-muted-foreground -mt-1">{hint}</p>}
+      <div className="grid gap-3 sm:grid-cols-2">{children}</div>
+    </fieldset>
+  );
+}
+
+function ProfileInput({ id, label, value, onChange, type = "text", placeholder }: {
+  id: ProfileField;
+  label: string;
+  value: string;
+  onChange: (field: ProfileField, value: string) => void;
+  type?: string;
+  placeholder?: string;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id} className="text-sm font-semibold">{label}</Label>
+      <Input id={id} type={type} value={value} placeholder={placeholder}
+        onChange={(e) => onChange(id, e.target.value)} className="rounded-xl" />
+    </div>
+  );
+}
 
 export default function EditLearnerPage({ learnerId }: Props) {
   const id = parseInt(learnerId, 10);
@@ -24,6 +61,8 @@ export default function EditLearnerPage({ learnerId }: Props) {
   const [dobError, setDobError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [form, setForm] = useState({ name: "", dateOfBirth: "", diagnosis: "", notes: "" });
+  const [profile, setProfile] = useState<Record<ProfileField, string>>(emptyProfile);
+  const [hasPayerAccess, setHasPayerAccess] = useState(false);
 
   const load = useCallback(() => {
     api.learners.get(id)
@@ -35,12 +74,19 @@ export default function EditLearnerPage({ learnerId }: Props) {
           diagnosis: d.learner.diagnosis ?? "",
           notes: d.learner.notes ?? "",
         });
+        setProfile(Object.fromEntries(
+          PROFILE_FIELDS.map((field) => [field, (d.learner[field] as string | null | undefined) ?? ""]),
+        ) as Record<ProfileField, string>);
+        // Payer fields are only sent to BCBAs and administrators.
+        setHasPayerAccess("maMemberId" in d.learner);
       })
       .catch(() => navigate("/app/learners"))
       .finally(() => setLoading(false));
   }, [id, navigate]);
 
   useEffect(() => { load(); }, [load]);
+
+  const setField = (field: ProfileField, value: string) => setProfile((current) => ({ ...current, [field]: value }));
 
   const validateDob = (dob: string): string | null => {
     if (!dob) return null;
@@ -70,6 +116,11 @@ export default function EditLearnerPage({ learnerId }: Props) {
         dateOfBirth: form.dateOfBirth || null,
         diagnosis: form.diagnosis.trim() || null,
         notes: form.notes.trim() || null,
+        ...Object.fromEntries(
+          PROFILE_FIELDS
+            .filter((field) => hasPayerAccess || !PAYER_FIELDS.includes(field))
+            .map((field) => [field, profile[field].trim() || null]),
+        ),
       });
       navigate(`/app/learners/${id}`);
     } catch (e) {
@@ -86,7 +137,7 @@ export default function EditLearnerPage({ learnerId }: Props) {
 
   return (
     <AppLayout title={learner?.name ?? "Edit Learner"} backHref={`/app/learners/${id}`}>
-      <div className="max-w-xl mx-auto">
+      <div className="max-w-2xl mx-auto">
         {loading ? (
           <div className="space-y-4">
             {[1, 2, 3].map((i) => <div key={i} className="h-16 bg-white rounded-xl border animate-pulse" />)}
@@ -113,6 +164,44 @@ export default function EditLearnerPage({ learnerId }: Props) {
               <Textarea id="notes" value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
                 placeholder="General notes about this learner…" className="rounded-xl min-h-[100px] resize-y text-sm" />
             </div>
+
+            <ProfileSection title="Guardian">
+              <ProfileInput id="guardianName" label="Guardian name" value={profile.guardianName} onChange={setField} />
+              <ProfileInput id="guardianRelationship" label="Relationship" placeholder="Mother, father, foster parent…" value={profile.guardianRelationship} onChange={setField} />
+              <ProfileInput id="guardianPhone" label="Phone" type="tel" value={profile.guardianPhone} onChange={setField} />
+              <ProfileInput id="guardianEmail" label="Email" type="email" value={profile.guardianEmail} onChange={setField} />
+              <div className="space-y-1.5">
+                <Label className="text-sm font-semibold">Preferred language</Label>
+                <Select
+                  value={profile.preferredLanguage || "none"}
+                  onValueChange={(value) => setField("preferredLanguage", value === "none" ? "" : value)}
+                >
+                  <SelectTrigger className="rounded-xl"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Not set</SelectItem>
+                    {(Object.keys(PREFERRED_LANGUAGE_LABELS) as PreferredLanguage[]).map((language) => (
+                      <SelectItem key={language} value={language}>{PREFERRED_LANGUAGE_LABELS[language]}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </ProfileSection>
+
+            {hasPayerAccess && (
+              <ProfileSection title="Insurance" hint="Used on the billing worksheet. Hidden from RBTs.">
+                <ProfileInput id="maMemberId" label="MA member ID" value={profile.maMemberId} onChange={setField} />
+                <ProfileInput id="primaryPayer" label="Primary payer" placeholder="MN Medical Assistance, UCare, Medica…" value={profile.primaryPayer} onChange={setField} />
+                <ProfileInput id="secondaryPayer" label="Secondary payer" value={profile.secondaryPayer} onChange={setField} />
+                <ProfileInput id="secondaryMemberId" label="Secondary member ID" value={profile.secondaryMemberId} onChange={setField} />
+              </ProfileSection>
+            )}
+
+            <ProfileSection title="EIDBI compliance" hint="Due dates are worked out from these: CMDE every 3 years, ITP progress review every 6 months.">
+              <ProfileInput id="cmdeDate" label="Most recent CMDE" type="date" value={profile.cmdeDate} onChange={setField} />
+              <ProfileInput id="cmdeProvider" label="CMDE provider" value={profile.cmdeProvider} onChange={setField} />
+              <ProfileInput id="itpEffectiveDate" label="ITP effective or last review date" type="date" value={profile.itpEffectiveDate} onChange={setField} />
+              <ProfileInput id="consentSignedDate" label="Consent signed" type="date" value={profile.consentSignedDate} onChange={setField} />
+            </ProfileSection>
 
             {error && <div className="bg-destructive/10 text-destructive text-sm rounded-xl px-4 py-3">{error}</div>}
 

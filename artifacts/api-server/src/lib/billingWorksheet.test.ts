@@ -14,6 +14,8 @@ function note(overrides: Partial<WorksheetNote> = {}): WorksheetNote {
     learnerName: "Learner A",
     learnerDateOfBirth: "2021-04-02",
     learnerDiagnosis: "F84.0",
+    learnerMemberId: "00123456",
+    learnerPayer: "MN Medical Assistance",
     providerId: "u1",
     providerName: "Rita RBT",
     providerRole: "rbt",
@@ -90,6 +92,13 @@ describe("buildBillingWorksheet", () => {
     ]);
     expect(sheet.lines[0].units).toBeNull();
     expect(sheet.lines[0].ready).toBe(false);
+  });
+
+  it("flags a learner with no MA member ID and carries payer details", () => {
+    const ready = buildBillingWorksheet([note()], [auth()], new Map());
+    expect(ready.lines[0]).toMatchObject({ learnerMemberId: "00123456", learnerPayer: "MN Medical Assistance" });
+    const missing = buildBillingWorksheet([note({ learnerMemberId: " " })], [auth()], new Map());
+    expect(missing.lines[0].issues).toEqual(["missing_member_id"]);
   });
 
   it("treats legacy notes without a workflow status as not submitted", () => {

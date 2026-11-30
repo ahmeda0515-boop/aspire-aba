@@ -106,6 +106,8 @@ router.get("/reports/billing-worksheet", async (req, res): Promise<void> => {
       learnerName: learner.name,
       learnerDateOfBirth: learner.dateOfBirth ?? null,
       learnerDiagnosis: learner.diagnosis ?? null,
+      learnerMemberId: learner.maMemberId ?? null,
+      learnerPayer: learner.primaryPayer ?? null,
       providerId: author.id,
       providerName: displayName(author),
       providerRole: note.authorRole ?? currentAuthorRole ?? null,

@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, inArray, and, max } from "drizzle-orm";
+import { eq, inArray, and, max, getTableColumns } from "drizzle-orm";
 import { requireAuth, requireTenant } from "../middlewares/requireAuth";
 import {
   db,
@@ -34,13 +34,7 @@ router.get("/dashboard", async (req, res): Promise<void> => {
   let learners: (typeof clientsTable.$inferSelect)[];
   if (role === "rbt") {
     const rows = await db
-      .select({
-        id: clientsTable.id, therapistId: clientsTable.therapistId,
-        organizationId: clientsTable.organizationId,
-        name: clientsTable.name, dateOfBirth: clientsTable.dateOfBirth,
-        diagnosis: clientsTable.diagnosis, notes: clientsTable.notes,
-        createdAt: clientsTable.createdAt, updatedAt: clientsTable.updatedAt,
-      })
+      .select(getTableColumns(clientsTable))
       .from(clientsTable)
       .innerJoin(learnerAssignmentsTable, eq(learnerAssignmentsTable.learnerId, clientsTable.id))
       .where(and(eq(clientsTable.organizationId, orgId), eq(learnerAssignmentsTable.therapistId, userId)))
