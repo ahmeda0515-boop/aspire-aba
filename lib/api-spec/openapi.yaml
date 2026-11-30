@@ -99,6 +99,56 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
 
+  /reports/billing-worksheet:
+    get:
+      tags: [Reports]
+      operationId: getBillingWorksheet
+      summary: Pre-billing worksheet of session notes matched to authorizations (BCBA/admin only)
+      parameters:
+        - $ref: '#/components/parameters/AuthorizationSessionHeader'
+        - name: dateFrom
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: dateTo
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: learnerId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: One line per session note in the range, with billing readiness issues.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillingWorksheet'
+        '400':
+          description: Missing, invalid, reversed, or longer than 93-day date range.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: BCBA or organization-administrator access required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+
   /itp-imports/preview:
     post:
       tags: [ITPImports]
@@ -2747,6 +2797,110 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SessionNote'
+    BillingIssue:
+      type: string
+      enum: [not_submitted, unsigned, missing_documentation, missing_duration, no_billing_code, multiple_billing_codes, no_authorization, authorization_exhausted]
+    BillingWorksheet:
+      type: object
+      required: [lines, totals]
+      properties:
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/BillingWorksheetLine'
+        totals:
+          $ref: '#/components/schemas/BillingWorksheetTotals'
+    BillingWorksheetLine:
+      type: object
+      required: [noteId, sessionDate, learnerId, learnerName, learnerDateOfBirth, learnerDiagnosis, providerId, providerName, providerRole, billingCode, minutes, units, authorizationId, payerReference, authorizationRemainingUnits, issues, ready]
+      properties:
+        noteId:
+          type: integer
+        sessionDate:
+          type: string
+          format: date
+        learnerId:
+          type: integer
+        learnerName:
+          type: string
+        learnerDateOfBirth:
+          type: [string, 'null']
+        learnerDiagnosis:
+          type: [string, 'null']
+        providerId:
+          type: string
+        providerName:
+          type: string
+        providerRole:
+          type: [string, 'null']
+        billingCode:
+          type: [string, 'null']
+          description: The note's single code, or a comma-joined list when the note has several.
+        minutes:
+          type: [integer, 'null']
+        units:
+          type: [integer, 'null']
+          description: Billable units using the authorization unit length (default 15) and the half-unit rule.
+        authorizationId:
+          type: [integer, 'null']
+        payerReference:
+          type: [string, 'null']
+        authorizationRemainingUnits:
+          type: [number, 'null']
+        issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/BillingIssue'
+        ready:
+          type: boolean
+    BillingWorksheetCodeTotal:
+      type: object
+      required: [billingCode, lines, readyLines, minutes, units, readyUnits]
+      properties:
+        billingCode:
+          type: string
+        lines:
+          type: integer
+        readyLines:
+          type: integer
+        minutes:
+          type: integer
+        units:
+          type: integer
+        readyUnits:
+          type: integer
+    BillingWorksheetIssueTotal:
+      type: object
+      required: [issue, label, lines]
+      properties:
+        issue:
+          $ref: '#/components/schemas/BillingIssue'
+        label:
+          type: string
+        lines:
+          type: integer
+    BillingWorksheetTotals:
+      type: object
+      required: [lines, readyLines, blockedLines, units, readyUnits, byCode, byIssue]
+      properties:
+        lines:
+          type: integer
+        readyLines:
+          type: integer
+        blockedLines:
+          type: integer
+        units:
+          type: integer
+        readyUnits:
+          type: integer
+        byCode:
+          type: array
+          items:
+            $ref: '#/components/schemas/BillingWorksheetCodeTotal'
+        byIssue:
+          type: array
+          items:
+            $ref: '#/components/schemas/BillingWorksheetIssueTotal'
     SessionNoteReport:
       type: object
       required: [rows, totals, filterOptions]

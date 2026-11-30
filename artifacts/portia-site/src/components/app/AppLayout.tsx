@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import {
   Home, GraduationCap, Users, LogOut, Menu, X,
   ChevronLeft, BookOpenCheck, ClipboardList, Bell, Settings,
-  Building, ShieldAlert, Loader2, BadgeCheck, UserPlus, FileText, CalendarDays
+  Building, ShieldAlert, Loader2, BadgeCheck, UserPlus, FileText, CalendarDays, Receipt
 } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { usePendingNotifications } from "@/hooks/usePendingNotifications";
@@ -118,6 +118,7 @@ export function AppLayout({ children, title, backHref, requireTenant = true }: A
     { href: "/app/learners/new", label: "Create Learner", icon: <UserPlus className="w-4 h-4" />, exact: true, minRole: "bcba" },
     { href: "/app/programs",  label: "Curriculum Library", icon: <BookOpenCheck className="w-4 h-4" />, exact: false, minRole: "bcba" },
     { href: "/app/reports/session-notes", label: "Session Notes Report", icon: <FileText className="w-4 h-4" />, exact: true, minRole: "bcba" },
+    { href: "/app/reports/billing", label: "Billing Worksheet", icon: <Receipt className="w-4 h-4" />, exact: true, minRole: "bcba" },
     { href: "/app/team",      label: "Team",              icon: <Users className="w-4 h-4" />,          exact: false, minRole: "bcba" },
     { href: "/app/eidbi",     label: "EIDBI Mandate",     icon: <ClipboardList className="w-4 h-4" />,  exact: false, minRole: "bcba" },
     { href: "/app/settings",  label: "Settings",          icon: <Settings className="w-4 h-4" />,       exact: false, minRole: "bcba" },

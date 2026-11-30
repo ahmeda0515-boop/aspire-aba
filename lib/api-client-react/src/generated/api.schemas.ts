@@ -675,6 +675,85 @@ export interface SessionNoteList {
   notes: SessionNote[];
 }
 
+export type BillingIssue = typeof BillingIssue[keyof typeof BillingIssue];
+
+
+export const BillingIssue = {
+  not_submitted: 'not_submitted',
+  unsigned: 'unsigned',
+  missing_documentation: 'missing_documentation',
+  missing_duration: 'missing_duration',
+  no_billing_code: 'no_billing_code',
+  multiple_billing_codes: 'multiple_billing_codes',
+  no_authorization: 'no_authorization',
+  authorization_exhausted: 'authorization_exhausted',
+} as const;
+
+export interface BillingWorksheetLine {
+  noteId: number;
+  sessionDate: string;
+  learnerId: number;
+  learnerName: string;
+  /** @nullable */
+  learnerDateOfBirth: string | null;
+  /** @nullable */
+  learnerDiagnosis: string | null;
+  providerId: string;
+  providerName: string;
+  /** @nullable */
+  providerRole: string | null;
+  /**
+     * The note's single code, or a comma-joined list when the note has several.
+     * @nullable
+     */
+  billingCode: string | null;
+  /** @nullable */
+  minutes: number | null;
+  /**
+     * Billable units using the authorization unit length (default 15) and the half-unit rule.
+     * @nullable
+     */
+  units: number | null;
+  /** @nullable */
+  authorizationId: number | null;
+  /** @nullable */
+  payerReference: string | null;
+  /** @nullable */
+  authorizationRemainingUnits: number | null;
+  issues: BillingIssue[];
+  ready: boolean;
+}
+
+export interface BillingWorksheetCodeTotal {
+  billingCode: string;
+  lines: number;
+  readyLines: number;
+  minutes: number;
+  units: number;
+  readyUnits: number;
+}
+
+export interface BillingWorksheetIssueTotal {
+  issue: BillingIssue;
+  label: string;
+  lines: number;
+}
+
+export interface BillingWorksheetTotals {
+  lines: number;
+  readyLines: number;
+  blockedLines: number;
+  units: number;
+  readyUnits: number;
+  byCode: BillingWorksheetCodeTotal[];
+  byIssue: BillingWorksheetIssueTotal[];
+}
+
+export interface BillingWorksheet {
+  lines: BillingWorksheetLine[];
+  totals: BillingWorksheetTotals;
+}
+
 export type SessionNoteReportRowAuthorRole = typeof SessionNoteReportRowAuthorRole[keyof typeof SessionNoteReportRowAuthorRole];
 
 
@@ -1403,6 +1482,15 @@ export const GetSessionNoteReportLateStatus = {
   on_time: 'on_time',
   unknown: 'unknown',
 } as const;
+
+export type GetBillingWorksheetParams = {
+dateFrom: string;
+dateTo: string;
+/**
+ * @minimum 1
+ */
+learnerId?: number;
+};
 
 export type BeginBrowserLoginParams = {
 returnTo?: string;

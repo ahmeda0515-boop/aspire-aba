@@ -34,6 +34,7 @@ import type {
   AuthorizationNotificationPreference,
   AuthorizationNotificationPreferenceInput,
   BeginBrowserLoginParams,
+  BillingWorksheet,
   ClientList,
   ClientResponse,
   CreateAppointmentInput,
@@ -44,6 +45,7 @@ import type {
   CreateTreatmentPlanBody,
   DeleteAppointmentParams,
   ErrorEnvelope,
+  GetBillingWorksheetParams,
   GetSessionNoteReportParams,
   HandleBrowserLoginCallbackParams,
   HealthStatus,
@@ -187,6 +189,90 @@ export function useGetSessionNoteReport<TData = Awaited<ReturnType<typeof getSes
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetSessionNoteReportQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetBillingWorksheetUrl = (params: GetBillingWorksheetParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/reports/billing-worksheet?${stringifiedParams}` : `/api/reports/billing-worksheet`
+}
+
+/**
+ * @summary Pre-billing worksheet of session notes matched to authorizations (BCBA/admin only)
+ */
+export const getBillingWorksheet = async (params: GetBillingWorksheetParams, options?: RequestInit): Promise<BillingWorksheet> => {
+
+  return customFetch<BillingWorksheet>(getGetBillingWorksheetUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetBillingWorksheetQueryKey = (params?: GetBillingWorksheetParams,) => {
+    return [
+    `/api/reports/billing-worksheet`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetBillingWorksheetQueryOptions = <TData = Awaited<ReturnType<typeof getBillingWorksheet>>, TError = ErrorType<ErrorEnvelope>>(params: GetBillingWorksheetParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getBillingWorksheet>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetBillingWorksheetQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getBillingWorksheet>>> = ({ signal }) => getBillingWorksheet(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBillingWorksheet>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetBillingWorksheetQueryResult = NonNullable<Awaited<ReturnType<typeof getBillingWorksheet>>>
+export type GetBillingWorksheetQueryError = ErrorType<ErrorEnvelope>
+
+
+/**
+ * @summary Pre-billing worksheet of session notes matched to authorizations (BCBA/admin only)
+ */
+
+export function useGetBillingWorksheet<TData = Awaited<ReturnType<typeof getBillingWorksheet>>, TError = ErrorType<ErrorEnvelope>>(
+ params: GetBillingWorksheetParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getBillingWorksheet>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetBillingWorksheetQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

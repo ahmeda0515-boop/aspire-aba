@@ -84,6 +84,65 @@ export const GetSessionNoteReportResponse = zod.object({
 
 
 /**
+ * @summary Pre-billing worksheet of session notes matched to authorizations (BCBA/admin only)
+ */
+
+
+
+export const GetBillingWorksheetQueryParams = zod.object({
+  "dateFrom": zod.date(),
+  "dateTo": zod.date(),
+  "learnerId": zod.coerce.number().min(1).optional()
+})
+
+export const GetBillingWorksheetHeader = zod.object({
+  "Authorization": zod.string().optional().describe('Opaque session token — Bearer <sid>.')
+})
+
+export const GetBillingWorksheetResponse = zod.object({
+  "lines": zod.array(zod.object({
+  "noteId": zod.number(),
+  "sessionDate": zod.coerce.date(),
+  "learnerId": zod.number(),
+  "learnerName": zod.string(),
+  "learnerDateOfBirth": zod.string().nullable(),
+  "learnerDiagnosis": zod.string().nullable(),
+  "providerId": zod.string(),
+  "providerName": zod.string(),
+  "providerRole": zod.string().nullable(),
+  "billingCode": zod.string().nullable().describe('The note\'s single code, or a comma-joined list when the note has several.'),
+  "minutes": zod.number().nullable(),
+  "units": zod.number().nullable().describe('Billable units using the authorization unit length (default 15) and the half-unit rule.'),
+  "authorizationId": zod.number().nullable(),
+  "payerReference": zod.string().nullable(),
+  "authorizationRemainingUnits": zod.number().nullable(),
+  "issues": zod.array(zod.enum(['not_submitted', 'unsigned', 'missing_documentation', 'missing_duration', 'no_billing_code', 'multiple_billing_codes', 'no_authorization', 'authorization_exhausted'])),
+  "ready": zod.boolean()
+})),
+  "totals": zod.object({
+  "lines": zod.number(),
+  "readyLines": zod.number(),
+  "blockedLines": zod.number(),
+  "units": zod.number(),
+  "readyUnits": zod.number(),
+  "byCode": zod.array(zod.object({
+  "billingCode": zod.string(),
+  "lines": zod.number(),
+  "readyLines": zod.number(),
+  "minutes": zod.number(),
+  "units": zod.number(),
+  "readyUnits": zod.number()
+})),
+  "byIssue": zod.array(zod.object({
+  "issue": zod.enum(['not_submitted', 'unsigned', 'missing_documentation', 'missing_duration', 'no_billing_code', 'multiple_billing_codes', 'no_authorization', 'authorization_exhausted']),
+  "label": zod.string(),
+  "lines": zod.number()
+}))
+})
+})
+
+
+/**
  * @summary Validate an ITP draft and preview tenant-scoped duplicate warnings (BCBA/admin only)
  */
 export const PreviewItpImportHeader = zod.object({

@@ -1,0 +1,66 @@
+# Aspire build-out plan
+
+What a Minnesota EIDBI/ABA clinic needs that Portia does not have yet, in the
+order it pays off. Each item is a separate branch and pull request.
+
+## 1. Billing worksheet: done on `feature/billing-worksheet`
+
+`/app/reports/billing` (BCBA/admin). For a date range of up to 93 days it lists
+every session note as a billing line, matches it to the learner's service
+authorization, works out units (the authorization's unit length, and a partial
+unit is billed once half of it is delivered), and flags what would get the
+claim denied:
+
+- note not submitted, unsigned, or missing documentation
+- no duration, no billing code, or several codes on one note
+- no active authorization for that learner, code and date
+- authorization already used past its approved units
+
+The clinic downloads the ready lines as CSV for the biller. Nothing is sent
+anywhere.
+
+**For the owner to confirm:** that the half-unit rounding matches how MN
+Medicaid and your biller count EIDBI units.
+
+## 2. Learner payer and compliance profile
+
+The `clients` table only has name, date of birth, diagnosis and notes. Billing
+and DHS audits need, per learner:
+
+- Medical Assistance (MA) member ID, payer / health plan, and secondary insurance
+- Guardian name, phone, email, and preferred language (English, Somali, Spanish)
+- CMDE date and CMDE provider, with the 3-year re-evaluation due date
+- ITP effective date and 6-month progress review due date
+- Signed consent and release-of-information dates
+
+Add these with a migration, show them on the learner page, add them to the
+billing worksheet, and put "due in 30 days / overdue" alerts on the home
+dashboard.
+
+## 3. 1:16 supervision mandate from real hours
+
+`eidbi_direct_hours` is typed in by hand. Calculate direct hours per
+practitioner from submitted session notes instead, and keep manual entry only
+as an override, so the 1:16 check can't drift from what was billed.
+
+## 4. Staff hours and payroll export
+
+A per-pay-period export of each staff member's session, supervision and
+drive time from notes and appointments, for payroll (Gusto or whoever runs it).
+
+## 5. Family portal
+
+Read-only access for guardians: upcoming appointments, their child's goals and
+progress graphs, and a place to sign consents. Clerk already handles sign-in;
+it needs a `guardian` role scoped to one learner.
+
+## 6. Repository housekeeping
+
+- `attached_assets/` was left out of the GitHub copy, so the marketing pages
+  (`Features.tsx` and others) cannot build from GitHub alone. Either commit the
+  images or move them into `artifacts/portia-site/public/`.
+- `replit.md` still has the template placeholders for name, product and repo map.
+- The promo video artifact (`portia-video`) fails typecheck because its
+  tsconfig is missing the DOM library.
+- The six API test files that need a real database can't run without
+  `DATABASE_URL`. A disposable local Postgres would let them run on every change.
