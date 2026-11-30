@@ -2,6 +2,8 @@ import { Router, type IRouter } from "express";
 import { eq, and } from "drizzle-orm";
 import { db, clientsTable } from "@workspace/db";
 import { requireAuth, requireTenant } from "../middlewares/requireAuth";
+import { isPrivileged } from "../lib/rbac";
+import { shapeLearnerForRole } from "../lib/learnerProfile";
 
 const router: IRouter = Router();
 // Clinical routes require verified identity + an active membership in an active
@@ -19,7 +21,8 @@ router.get("/clients", async (req, res): Promise<void> => {
       ),
     )
     .orderBy(clientsTable.name);
-  res.json({ clients });
+  const privileged = isPrivileged(req.tenant!.membership.role);
+  res.json({ clients: clients.map((client) => shapeLearnerForRole(client, privileged)) });
 });
 
 router.post("/clients", async (req, res): Promise<void> => {
@@ -36,7 +39,7 @@ router.post("/clients", async (req, res): Promise<void> => {
       notes,
     })
     .returning();
-  res.status(201).json({ client });
+  res.status(201).json({ client: shapeLearnerForRole(client, isPrivileged(req.tenant!.membership.role)) });
 });
 
 router.get("/clients/:id", async (req, res): Promise<void> => {
@@ -51,7 +54,7 @@ router.get("/clients/:id", async (req, res): Promise<void> => {
       eq(clientsTable.therapistId, req.dbUser.id),
     ));
   if (!client) { res.status(404).json({ error: "Client not found" }); return; }
-  res.json({ client });
+  res.json({ client: shapeLearnerForRole(client, isPrivileged(req.tenant!.membership.role)) });
 });
 
 router.patch("/clients/:id", async (req, res): Promise<void> => {
@@ -68,7 +71,7 @@ router.patch("/clients/:id", async (req, res): Promise<void> => {
     ))
     .returning();
   if (!client) { res.status(404).json({ error: "Client not found" }); return; }
-  res.json({ client });
+  res.json({ client: shapeLearnerForRole(client, isPrivileged(req.tenant!.membership.role)) });
 });
 
 router.delete("/clients/:id", async (req, res): Promise<void> => {
