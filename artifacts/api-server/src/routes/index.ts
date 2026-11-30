@@ -24,6 +24,7 @@ import itpImportsRouter from "./itpImports";
 import authorizationsRouter from "./authorizations";
 import sessionNoteReportsRouter from "./sessionNoteReports";
 import billingWorksheetRouter from "./billingWorksheet";
+import staffHoursRouter from "./staffHours";
 import authorizationNotificationsRouter from "./authorizationNotifications";
 import appointmentsRouter from "./appointments";
 import appointmentRemindersRouter from "./appointmentReminders";
@@ -63,6 +64,7 @@ router.use(treatmentPlansRouter);
 router.use(staffInvitationsRouter);
 router.use(itpImportsRouter);
 router.use(billingWorksheetRouter);
+router.use(staffHoursRouter);
 router.use(sessionNoteReportsRouter);
 
 export default router;

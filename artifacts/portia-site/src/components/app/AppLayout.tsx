@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import {
   Home, GraduationCap, Users, LogOut, Menu, X,
   ChevronLeft, BookOpenCheck, ClipboardList, Bell, Settings,
-  Building, ShieldAlert, Loader2, BadgeCheck, UserPlus, FileText, CalendarDays, Receipt
+  Building, ShieldAlert, Loader2, BadgeCheck, UserPlus, FileText, CalendarDays, Receipt, Clock
 } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { usePendingNotifications } from "@/hooks/usePendingNotifications";
@@ -119,6 +119,7 @@ export function AppLayout({ children, title, backHref, requireTenant = true }: A
     { href: "/app/programs",  label: "Curriculum Library", icon: <BookOpenCheck className="w-4 h-4" />, exact: false, minRole: "bcba" },
     { href: "/app/reports/session-notes", label: "Session Notes Report", icon: <FileText className="w-4 h-4" />, exact: true, minRole: "bcba" },
     { href: "/app/reports/billing", label: "Billing Worksheet", icon: <Receipt className="w-4 h-4" />, exact: true, minRole: "bcba" },
+    { href: "/app/reports/staff-hours", label: "Staff Hours", icon: <Clock className="w-4 h-4" />, exact: true, minRole: "org_admin" },
     { href: "/app/team",      label: "Team",              icon: <Users className="w-4 h-4" />,          exact: false, minRole: "bcba" },
     { href: "/app/eidbi",     label: "EIDBI Mandate",     icon: <ClipboardList className="w-4 h-4" />,  exact: false, minRole: "bcba" },
     { href: "/app/settings",  label: "Settings",          icon: <Settings className="w-4 h-4" />,       exact: false, minRole: "bcba" },
@@ -134,7 +135,12 @@ export function AppLayout({ children, title, backHref, requireTenant = true }: A
 
   const hasClinicalAccess = tenantState === "active";
   const navItems = [
-    ...(hasClinicalAccess ? clinicalNavItems.filter((item) => item.minRole === "rbt" || !isRbt) : []),
+    ...(hasClinicalAccess
+      ? clinicalNavItems.filter((item) =>
+        item.minRole === "rbt"
+        || (item.minRole === "bcba" && !isRbt)
+        || (item.minRole === "org_admin" && (role === "org_admin" || role === "admin")))
+      : []),
     ...(licensingWorkspace ? licensingNavItems : []),
     ...(platformAdmin ? platformNavItems : []),
   ];

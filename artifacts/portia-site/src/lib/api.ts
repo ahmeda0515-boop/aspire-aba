@@ -440,6 +440,37 @@ export type EidbiTherapistDetail = {
   periodEnd: string;
 };
 
+export type StaffHoursRow = {
+  staffId: string;
+  name: string;
+  email: string | null;
+  role: string;
+  sessionMinutes: number;
+  sessionCount: number;
+  minutesByCode: { code: string; minutes: number }[];
+  meetingMinutes: number;
+  payableMinutes: number;
+  draftNoteMinutes: number;
+  undocumentedAppointmentMinutes: number;
+  undocumentedAppointmentCount: number;
+  missingDurationNoteCount: number;
+  supervisionGivenMinutes: number;
+  supervisionReceivedMinutes: number;
+  weeks: { weekStart: string; payableMinutes: number; overtime: boolean }[];
+};
+
+export type StaffHoursReport = {
+  dateFrom: string;
+  dateTo: string;
+  staff: StaffHoursRow[];
+  totals: {
+    payableMinutes: number;
+    draftNoteMinutes: number;
+    undocumentedAppointmentMinutes: number;
+    overtimeStaff: number;
+  };
+};
+
 export type TeamMember = {
   id: string;
   membershipId: number;
@@ -888,6 +919,8 @@ export const api = {
         body: JSON.stringify({ learnerId }),
       }),
   },
+  staffHours: (dateFrom: string, dateTo: string) =>
+    request<StaffHoursReport>(`/reports/staff-hours?${new URLSearchParams({ dateFrom, dateTo })}`),
   eidbi: {
     summary: (params?: { start?: string; end?: string }) => {
       const qs = params ? new URLSearchParams(Object.entries(params).filter(([, v]) => v != null) as [string, string][]).toString() : "";

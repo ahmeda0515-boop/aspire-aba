@@ -60,10 +60,25 @@ count toward the 1:16 ratio (`DIRECT_SERVICE_CODES` in
 for months that are fully documented in session notes, or they will keep
 overriding the note totals.
 
-## 4. Staff hours and payroll export
+## 4. Staff hours and payroll export: done on `feature/staff-hours`
 
-A per-pay-period export of each staff member's session, supervision and
-drive time from notes and appointments, for payroll (Gusto or whoever runs it).
+`/app/reports/staff-hours`, organization administrators only. For a pay
+period of up to 62 days (with this half-month, previous half-month and last
+month presets) it adds up each person's time:
+
+- **Payable** = submitted session note time + team meetings and other
+  appointments with no learner that they attended. Each hour is counted once.
+- **Shown but not paid**: draft notes, client appointments they attended with
+  no session note of theirs, and notes missing a duration, so these can be
+  fixed before payroll.
+- **Reference only**: supervision given and received, which usually overlaps
+  a session.
+- Weekly totals (Monday to Sunday) with weeks over 40 hours flagged.
+
+Downloads as a payroll CSV. Drive time is not tracked anywhere yet.
+
+**For the owner to confirm:** the payroll workweek (the page assumes Monday to
+Sunday) and whether non-client time other than team meetings should be paid.
 
 ## 5. Family portal
 

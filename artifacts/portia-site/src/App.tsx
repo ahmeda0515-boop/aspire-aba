@@ -31,6 +31,7 @@ import LicensingPage from '@/pages/app/LicensingPage';
 import ItpImportPage from '@/pages/app/ItpImportPage';
 import SessionNoteReportPage from '@/pages/app/SessionNoteReportPage';
 import BillingWorksheetPage from '@/pages/app/BillingWorksheetPage';
+import StaffHoursPage from '@/pages/app/StaffHoursPage';
 import SchedulePage from '@/pages/app/SchedulePage';
 import { setAuthTokenGetter as setGeneratedAuthTokenGetter } from '@workspace/api-client-react';
 
@@ -411,6 +412,9 @@ function AppRouter() {
             </Route>
             <Route path="/app/reports/billing">
               <RequireAuth><BillingWorksheetPage /></RequireAuth>
+            </Route>
+            <Route path="/app/reports/staff-hours">
+              <RequireAuth><StaffHoursPage /></RequireAuth>
             </Route>
 
             {/* Private organization licensing workspace */}
