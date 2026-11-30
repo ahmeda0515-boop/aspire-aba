@@ -105,13 +105,15 @@ Read-only portal at `/portal` for parents and guardians.
 **Not built yet:** e-signing consents, messaging the clinic, email
 notifications to parents, the mobile app.
 
-## 6. Repository housekeeping
+## 6. Repository housekeeping: done on `chore/repo-cleanup`
 
-- `attached_assets/` was left out of the GitHub copy, so the marketing pages
-  (`Features.tsx` and others) cannot build from GitHub alone. Either commit the
-  images or move them into `artifacts/portia-site/public/`.
-- `replit.md` still has the template placeholders for name, product and repo map.
-- The promo video artifact (`portia-video`) fails typecheck because its
-  tsconfig is missing the DOM library.
-- The six API test files that need a real database can't run without
-  `DATABASE_URL`. A disposable local Postgres would let them run on every change.
+- The root TypeScript build now includes `lib/integrations-openai-ai-server`,
+  so `pnpm run typecheck` passes on a fresh clone (it used to fail in the API
+  until that library happened to be built).
+- The promo video project gets DOM types and typechecks.
+- Codegen fixes up Orval's zod 4 `uuid()` output automatically.
+- `replit.md` describes the product, repo layout, roles, and the gotchas above.
+
+**Still needs the owner:** commit `attached_assets/` (three images) from the
+Replit workspace so the marketing site builds from GitHub. The six
+database-backed test files still need a `DATABASE_URL` to run.
