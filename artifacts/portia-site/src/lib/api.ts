@@ -377,7 +377,15 @@ export type ProgramTrial = {
 
 export type EidbiTherapistSummary = {
   therapist: { id: string; email: string | null; firstName: string | null; lastName: string | null };
+  /** Hours used for the mandate: note hours, or the manual entry when one exists. */
   directHours: number;
+  directHoursSource: "notes" | "manual";
+  /** Submitted direct-service (97153/97154) session note hours. */
+  noteHours: number;
+  /** Direct-service hours in notes that are still drafts (not counted). */
+  draftNoteHours: number;
+  /** Manual entries for the period, which replace note hours. */
+  manualHours: number | null;
   supHours: number;
   requiredSupHours: number;
   compliant: boolean;
@@ -390,6 +398,7 @@ export type EidbiSummaryResponse = {
   periodStart: string;
   periodEnd: string;
   mandateRatio: number;
+  directServiceCodes: string[];
 };
 
 export type EidbiDirectHoursEntry = {
@@ -414,9 +423,19 @@ export type EidbiSupervisionEntry = {
   createdAt: string;
 };
 
+export type EidbiDirectSession = {
+  id: number;
+  sessionDate: string;
+  learnerId: number;
+  learnerName: string;
+  durationMinutes: number;
+  submitted: boolean;
+};
+
 export type EidbiTherapistDetail = {
   directHours: EidbiDirectHoursEntry[];
   supervisionLogs: EidbiSupervisionEntry[];
+  directSessions: EidbiDirectSession[];
   periodStart: string;
   periodEnd: string;
 };

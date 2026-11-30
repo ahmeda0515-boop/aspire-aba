@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { Link } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AppLayout } from "@/components/app/AppLayout";
 import { Button } from "@/components/ui/button";
@@ -502,6 +503,10 @@ export default function EidbiMandatePage() {
               Minnesota regulations require 1 hour of qualified supervisor time for every 16 hours
               of EIDBI direct services delivered by each practitioner.
             </p>
+            <p className="text-xs text-muted-foreground mt-1">
+              Hours worked come from submitted session notes billed as 97153 or 97154. A manual
+              entry for the period replaces the note total.
+            </p>
             {summary.length > 0 && (
               <Button
                 size="sm"
@@ -684,6 +689,15 @@ export default function EidbiMandatePage() {
                           )}
                         </div>
 
+                        <p className="mt-1 text-[10px] text-muted-foreground">
+                          {s.directHoursSource === "manual"
+                            ? `Manual entry used · session notes show ${fmt(s.noteHours)}`
+                            : "From session notes"}
+                          {s.draftNoteHours > 0 && (
+                            <span className="text-amber-700"> · {fmt(s.draftNoteHours)} more in draft notes, not counted</span>
+                          )}
+                        </p>
+
                         {/* Progress bar */}
                         {!noData && (
                           <div className="mt-2 space-y-0.5">
@@ -706,9 +720,9 @@ export default function EidbiMandatePage() {
                           type="button"
                           onClick={() => openDirectDialog(s)}
                           className="text-xs text-muted-foreground hover:text-foreground hover:bg-slate-100 px-2 py-1.5 rounded-lg transition-colors font-medium flex items-center gap-1"
-                          title="Log direct service hours"
+                          title="Enter direct hours manually, replacing the session note total"
                         >
-                          <Clock className="w-3.5 h-3.5" /> Direct hrs
+                          <Clock className="w-3.5 h-3.5" /> Override hrs
                         </button>
                         <button
                           type="button"
@@ -741,13 +755,13 @@ export default function EidbiMandatePage() {
                           {/* Direct hours log */}
                           <div>
                             <div className="flex items-center justify-between mb-2">
-                              <p className="text-xs font-bold text-muted-foreground uppercase tracking-wide">Direct Service Hours</p>
+                              <p className="text-xs font-bold text-muted-foreground uppercase tracking-wide">Manual Overrides</p>
                               <button type="button" onClick={() => openDirectDialog(s)} className="text-xs text-primary hover:underline flex items-center gap-0.5">
                                 <Plus className="w-3 h-3" /> Add
                               </button>
                             </div>
                             {!detailData?.directHours.length ? (
-                              <p className="text-xs text-muted-foreground italic">None logged for this period.</p>
+                              <p className="text-xs text-muted-foreground italic">None. Session note hours are used.</p>
                             ) : (
                               <div className="space-y-2">
                                 {detailData.directHours.map((dh) => (
@@ -770,6 +784,31 @@ export default function EidbiMandatePage() {
                                       </button>
                                     </div>
                                   </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Sessions behind the note hours */}
+                          <div className="sm:col-span-2">
+                            <p className="text-xs font-bold text-muted-foreground uppercase tracking-wide mb-2">
+                              Direct-service sessions ({detailData?.directSessions.length ?? 0})
+                            </p>
+                            {!detailData?.directSessions.length ? (
+                              <p className="text-xs text-muted-foreground italic">No 97153 or 97154 session notes in this period.</p>
+                            ) : (
+                              <div className="max-h-56 overflow-y-auto rounded-xl border border-border divide-y divide-border">
+                                {detailData.directSessions.map((session) => (
+                                  <Link key={session.id} href={`/app/learners/${session.learnerId}/notes/${session.id}`}>
+                                    <div className="flex items-center justify-between gap-3 px-3 py-1.5 text-xs hover:bg-slate-50 cursor-pointer">
+                                      <span className="tabular-nums text-muted-foreground w-24 shrink-0">{formatDate(session.sessionDate)}</span>
+                                      <span className="flex-1 truncate text-foreground">{session.learnerName}</span>
+                                      {!session.submitted && (
+                                        <span className="text-[10px] text-amber-700 bg-amber-50 border border-amber-200 px-1.5 rounded-full">Draft</span>
+                                      )}
+                                      <span className="tabular-nums font-medium">{minToHours(session.durationMinutes)}</span>
+                                    </div>
+                                  </Link>
                                 ))}
                               </div>
                             )}
@@ -830,7 +869,7 @@ export default function EidbiMandatePage() {
         <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle>
-              {directDialog.editing ? "Edit" : "Log"} Direct Service Hours
+              {directDialog.editing ? "Edit" : "Add"} Manual Direct Hours
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
@@ -838,6 +877,10 @@ export default function EidbiMandatePage() {
               <p className="text-xs text-muted-foreground">Practitioner</p>
               <p className="text-sm font-semibold text-foreground">{directDialog.therapistName}</p>
             </div>
+            <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+              Only needed for services not documented in session notes. A manual entry replaces the
+              session note total for any period it overlaps.
+            </p>
             <div>
               <Label>Direct Hours *</Label>
               <Input

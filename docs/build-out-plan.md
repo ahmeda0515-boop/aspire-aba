@@ -41,11 +41,24 @@ provider, ITP effective or last review date, and consent date
 **For the owner to confirm:** CMDE every 3 years and ITP progress review every
 6 months (`artifacts/api-server/src/lib/learnerCompliance.ts`).
 
-## 3. 1:16 supervision mandate from real hours
+## 3. 1:16 supervision mandate from real hours: done on `feature/supervision-hours`
 
-`eidbi_direct_hours` is typed in by hand. Calculate direct hours per
-practitioner from submitted session notes instead, and keep manual entry only
-as an override, so the 1:16 check can't drift from what was billed.
+Each RBT's direct hours on the EIDBI Mandate page now come from their
+submitted (and legacy) session notes billed as 97153 or 97154, the same notes
+the billing worksheet uses. Draft notes are shown as "not counted" so a
+supervisor can chase them. A manual entry for the period still works and
+replaces the note total, for services documented outside Portia; the page
+shows the note total beside it so mismatches are visible. Expanding a
+practitioner lists the sessions behind the hours, linked to each note.
+
+The summary keeps its `directHours` field, so the mobile Supervision tab
+works unchanged.
+
+**For the owner to confirm:** that 97153 and 97154 are the right codes to
+count toward the 1:16 ratio (`DIRECT_SERVICE_CODES` in
+`artifacts/api-server/src/lib/eidbiMandate.ts`), and delete old manual entries
+for months that are fully documented in session notes, or they will keep
+overriding the note totals.
 
 ## 4. Staff hours and payroll export
 

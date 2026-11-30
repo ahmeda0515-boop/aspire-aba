@@ -1,13 +1,42 @@
 import { Router, type IRouter } from "express";
-import { eq, and, gte, lte, desc, sql } from "drizzle-orm";
-import { db, usersTable, organizationMembershipsTable, eidbiDirectHoursTable, eidbiSupervisionLogsTable } from "@workspace/db";
+import { eq, and, gte, lte, desc, sql, inArray } from "drizzle-orm";
+import {
+  db, usersTable, organizationMembershipsTable, eidbiDirectHoursTable, eidbiSupervisionLogsTable,
+  sessionNotesTable, clientsTable,
+} from "@workspace/db";
+import {
+  MANDATE_RATIO, DIRECT_SERVICE_CODES, buildMandateSummary, directHoursFromNotes, isDirectServiceNote,
+} from "../lib/eidbiMandate";
 import { requireTenantBcbaOrAdmin } from "../lib/rbac";
 import { requireAuth, requireTenant } from "../middlewares/requireAuth";
 
 const router: IRouter = Router();
 router.use(requireAuth, requireTenant);
 
-const MANDATE_RATIO = 16;
+function isCalendarDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day;
+}
+
+/**
+ * Reads ?start and ?end (defaulting to the current month) and rejects invalid,
+ * reversed, or longer-than-a-year ranges.
+ */
+function readPeriod(query: Record<string, unknown>): { periodStart: string; periodEnd: string } | { error: string } {
+  const now = new Date();
+  const defaultStart = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
+  const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const defaultEnd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${lastDay}`;
+  const periodStart = typeof query.start === "string" ? query.start : defaultStart;
+  const periodEnd = typeof query.end === "string" ? query.end : defaultEnd;
+  if (!isCalendarDate(periodStart) || !isCalendarDate(periodEnd)) return { error: "start and end must be YYYY-MM-DD dates" };
+  if (periodStart > periodEnd) return { error: "start must be on or before end" };
+  const days = (Date.parse(`${periodEnd}T00:00:00Z`) - Date.parse(`${periodStart}T00:00:00Z`)) / 86_400_000 + 1;
+  if (days > 366) return { error: "The period can be at most one year" };
+  return { periodStart, periodEnd };
+}
 
 /**
  * Confirm a client-supplied user ID is an ACTIVE member of the caller's
@@ -28,17 +57,13 @@ async function isActiveOrgMember(userId: string, organizationId: number): Promis
 
 /* ─── GET /api/eidbi/summary ─── */
 router.get("/eidbi/summary", requireTenantBcbaOrAdmin, async (req, res): Promise<void> => {
-  const now = new Date();
-  const defaultStart = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
-  const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-  const defaultEnd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${lastDay}`;
-  const periodStart: string = typeof req.query.start === "string" ? req.query.start : defaultStart;
-  const periodEnd: string   = typeof req.query.end   === "string" ? req.query.end   : defaultEnd;
-
+  const period = readPeriod(req.query as Record<string, unknown>);
+  if ("error" in period) { res.status(400).json({ error: period.error }); return; }
+  const { periodStart, periodEnd } = period;
   const orgId = req.tenant!.organization.id;
 
-  // Therapists are the active members of the caller's organization.
-  const therapists = await db.select({
+  // Practitioners are the active RBT members of the caller's organization.
+  const therapists = (await db.select({
     id: usersTable.id,
     email: usersTable.email,
     firstName: usersTable.firstName,
@@ -49,61 +74,92 @@ router.get("/eidbi/summary", requireTenantBcbaOrAdmin, async (req, res): Promise
     .where(and(
       eq(organizationMembershipsTable.organizationId, orgId),
       eq(organizationMembershipsTable.status, "active"),
-    ));
+    ))).filter((t) => t.role === "rbt");
 
-  const directRows = await db.select({
-    therapistId: eidbiDirectHoursTable.therapistId,
-    total: sql<string>`SUM(${eidbiDirectHoursTable.directHours})`.as("total"),
-  }).from(eidbiDirectHoursTable)
-    .where(and(eq(eidbiDirectHoursTable.organizationId, orgId), gte(eidbiDirectHoursTable.periodEnd, periodStart), lte(eidbiDirectHoursTable.periodStart, periodEnd)))
-    .groupBy(eidbiDirectHoursTable.therapistId);
+  if (therapists.length === 0) {
+    res.json({ summary: [], periodStart, periodEnd, mandateRatio: MANDATE_RATIO, directServiceCodes: DIRECT_SERVICE_CODES });
+    return;
+  }
+  const therapistIds = therapists.map((t) => t.id);
 
-  const supRows = await db.select({
-    superviseeId: eidbiSupervisionLogsTable.superviseeId,
-    totalMinutes: sql<string>`SUM(${eidbiSupervisionLogsTable.durationMinutes})`.as("total_minutes"),
-  }).from(eidbiSupervisionLogsTable)
-    .where(and(eq(eidbiSupervisionLogsTable.organizationId, orgId), gte(eidbiSupervisionLogsTable.supervisionDate, periodStart), lte(eidbiSupervisionLogsTable.supervisionDate, periodEnd)))
-    .groupBy(eidbiSupervisionLogsTable.superviseeId);
+  const [noteRows, manualRows, supRows] = await Promise.all([
+    db.select({
+      therapistId: sessionNotesTable.therapistId,
+      durationMinutes: sessionNotesTable.durationMinutes,
+      billingCodes: sessionNotesTable.billingCodes,
+      status: sessionNotesTable.status,
+    }).from(sessionNotesTable)
+      .where(and(
+        eq(sessionNotesTable.organizationId, orgId),
+        inArray(sessionNotesTable.therapistId, therapistIds),
+        gte(sessionNotesTable.sessionDate, periodStart),
+        lte(sessionNotesTable.sessionDate, periodEnd),
+      )),
+    db.select({
+      therapistId: eidbiDirectHoursTable.therapistId,
+      total: sql<string>`SUM(${eidbiDirectHoursTable.directHours})`.as("total"),
+    }).from(eidbiDirectHoursTable)
+      .where(and(eq(eidbiDirectHoursTable.organizationId, orgId), gte(eidbiDirectHoursTable.periodEnd, periodStart), lte(eidbiDirectHoursTable.periodStart, periodEnd)))
+      .groupBy(eidbiDirectHoursTable.therapistId),
+    db.select({
+      superviseeId: eidbiSupervisionLogsTable.superviseeId,
+      totalMinutes: sql<string>`SUM(${eidbiSupervisionLogsTable.durationMinutes})`.as("total_minutes"),
+    }).from(eidbiSupervisionLogsTable)
+      .where(and(eq(eidbiSupervisionLogsTable.organizationId, orgId), gte(eidbiSupervisionLogsTable.supervisionDate, periodStart), lte(eidbiSupervisionLogsTable.supervisionDate, periodEnd)))
+      .groupBy(eidbiSupervisionLogsTable.superviseeId),
+  ]);
 
-  const directMap = new Map(directRows.map((r) => [r.therapistId, parseFloat(r.total)]));
-  const supMap    = new Map(supRows.map((r) => [r.superviseeId, Math.round(Number(r.totalMinutes) / 60 * 100) / 100]));
+  const summary = buildMandateSummary(
+    therapists.map(({ id, email, firstName, lastName }) => ({ id, email, firstName, lastName })),
+    directHoursFromNotes(noteRows),
+    new Map(manualRows.map((r) => [r.therapistId, parseFloat(r.total)])),
+    new Map(supRows.map((r) => [r.superviseeId, Number(r.totalMinutes) / 60])),
+  );
 
-  const summary = therapists.filter((t) => t.role === "rbt").map((t) => {
-    const directHours      = directMap.get(t.id) ?? 0;
-    const supHours         = supMap.get(t.id)    ?? 0;
-    const requiredSupHours = Math.ceil((directHours / MANDATE_RATIO) * 100) / 100;
-    const compliant        = supHours >= requiredSupHours;
-    const shortfallHours   = Math.max(0, Math.round((requiredSupHours - supHours) * 100) / 100);
-    return {
-      therapist: { id: t.id, email: t.email, firstName: t.firstName, lastName: t.lastName },
-      directHours, supHours, requiredSupHours, compliant, shortfallHours,
-      ratio: directHours > 0 ? Math.round((directHours / Math.max(supHours, 0.01)) * 10) / 10 : 0,
-    };
-  });
-
-  res.json({ summary, periodStart, periodEnd, mandateRatio: MANDATE_RATIO });
+  res.json({ summary, periodStart, periodEnd, mandateRatio: MANDATE_RATIO, directServiceCodes: DIRECT_SERVICE_CODES });
 });
 
 /* ─── GET /api/eidbi/therapist/:therapistId ─── */
 router.get("/eidbi/therapist/:therapistId", requireTenantBcbaOrAdmin, async (req, res): Promise<void> => {
   const therapistId = req.params.therapistId as string;
-  const now = new Date();
-  const defaultStart = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
-  const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-  const defaultEnd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${lastDay}`;
-  const periodStart: string = typeof req.query.start === "string" ? req.query.start : defaultStart;
-  const periodEnd: string   = typeof req.query.end   === "string" ? req.query.end   : defaultEnd;
+  const period = readPeriod(req.query as Record<string, unknown>);
+  if ("error" in period) { res.status(400).json({ error: period.error }); return; }
+  const { periodStart, periodEnd } = period;
 
   const orgId = req.tenant!.organization.id;
-  const [directHours, supervisionLogs] = await Promise.all([
+  const [directHours, supervisionLogs, noteRows] = await Promise.all([
     db.select().from(eidbiDirectHoursTable)
       .where(and(eq(eidbiDirectHoursTable.organizationId, orgId), eq(eidbiDirectHoursTable.therapistId, therapistId), gte(eidbiDirectHoursTable.periodEnd, periodStart), lte(eidbiDirectHoursTable.periodStart, periodEnd)))
       .orderBy(desc(eidbiDirectHoursTable.periodStart)),
     db.select().from(eidbiSupervisionLogsTable)
       .where(and(eq(eidbiSupervisionLogsTable.organizationId, orgId), eq(eidbiSupervisionLogsTable.superviseeId, therapistId), gte(eidbiSupervisionLogsTable.supervisionDate, periodStart), lte(eidbiSupervisionLogsTable.supervisionDate, periodEnd)))
       .orderBy(desc(eidbiSupervisionLogsTable.supervisionDate)),
+    db.select({
+      id: sessionNotesTable.id,
+      sessionDate: sessionNotesTable.sessionDate,
+      learnerId: clientsTable.id,
+      learnerName: clientsTable.name,
+      durationMinutes: sessionNotesTable.durationMinutes,
+      billingCodes: sessionNotesTable.billingCodes,
+      status: sessionNotesTable.status,
+    }).from(sessionNotesTable)
+      .innerJoin(clientsTable, and(eq(clientsTable.id, sessionNotesTable.clientId), eq(clientsTable.organizationId, orgId)))
+      .where(and(
+        eq(sessionNotesTable.organizationId, orgId),
+        eq(sessionNotesTable.therapistId, therapistId),
+        gte(sessionNotesTable.sessionDate, periodStart),
+        lte(sessionNotesTable.sessionDate, periodEnd),
+      ))
+      .orderBy(desc(sessionNotesTable.sessionDate)),
   ]);
-  res.json({ directHours, supervisionLogs, periodStart, periodEnd });
+  // The direct-service sessions behind the note-derived hours.
+  const directSessions = noteRows
+    .filter((note) => isDirectServiceNote(note))
+    .map(({ billingCodes: _codes, status, ...note }) => ({
+      ...note,
+      submitted: status === "submitted" || status == null,
+    }));
+  res.json({ directHours, supervisionLogs, directSessions, periodStart, periodEnd });
 });
 
 /* ─── POST /api/eidbi/direct-hours ─── */
