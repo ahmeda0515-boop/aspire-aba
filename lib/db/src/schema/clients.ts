@@ -1,4 +1,4 @@
-import { pgTable, serial, text, varchar, date, timestamp, integer, index, check } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, varchar, date, timestamp, integer, index, check, boolean } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
@@ -38,6 +38,13 @@ export const clientsTable = pgTable("clients", {
   cmdeProvider: text("cmde_provider"),
   itpEffectiveDate: date("itp_effective_date", { mode: "string" }),
   consentSignedDate: date("consent_signed_date", { mode: "string" }),
+
+  // Operational fields synced from Airtable (ACCS OPERATIONS → Clients).
+  clientStatus: text("client_status"), // active | intake | on_hold | discharged
+  serviceStartDate: date("service_start_date", { mode: "string" }),
+  serviceSetting: text("service_setting"), // center | home | community | hybrid
+  transportationNeeded: boolean("transportation_needed"),
+  dietaryFormOnFile: boolean("dietary_form_on_file"),
 
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true })

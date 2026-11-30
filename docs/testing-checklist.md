@@ -1,21 +1,21 @@
 # Testing the build-out on Replit
 
-Branch: `feature/family-portal` (contains all five features). Test in the Replit
+Branch: `feature/airtable-sync` (contains everything). Test in the Replit
 **development** workspace, not the published app.
 
 ## 0. Setup (once)
 
 1. In Replit's Shell, get the branch:
    ```
-   git fetch origin && git checkout feature/family-portal
+   git fetch origin && git checkout feature/airtable-sync
    ```
 2. Add the new learner columns to the **development** database. Without this
    step every learner page fails with "column does not exist":
    ```
    pnpm --filter @workspace/db run push
    ```
-   It should list 13 new columns on `clients` and a new `guardian_access`
-   table, and nothing being dropped. If it
+   It should list 18 new columns on `clients` and new `guardian_access`,
+   `airtable_links` and `staff_roster` tables, and nothing being dropped. If it
    wants to drop or rename anything, stop and don't confirm.
 3. Run the app with the Run button and sign in as an organization admin.
 
@@ -107,6 +107,29 @@ as the parent. Use a test learner, not a real child.
       lists both children.
 - [ ] As an RBT, the learner page has no "Family portal access" panel.
 
+## 6. Airtable sync (menu: Airtable Sync, admins only)
+
+Setup: in Airtable create a personal access token (Builder hub → Personal
+access tokens) with scope `data.records:read` and access to ACCS OPERATIONS.
+In Replit → Secrets add `AIRTABLE_TOKEN`, then restart.
+
+- [ ] The page says Airtable is connected. **Check Airtable** lists 11 clients,
+      your authorizations, 15 staff, and the supervision log count.
+- [ ] Each client code has a dropdown; suggestions say "(suggested)". Match
+      each to the right learner, or choose Create / Don't import.
+- [ ] Matching two codes to the same learner disables **Sync now** with a
+      warning.
+- [ ] Give each authorization a billing code.
+- [ ] **Sync now**: the confirmation summarises what changes; the result lists
+      counts.
+- [ ] Open a matched learner: status, setting, start date, transport/dietary
+      badges show "from Airtable"; CMDE/ITP dates match Airtable.
+- [ ] Authorizations tab shows the synced authorization with its auth number.
+- [ ] Staff credentials table shows CPR / first-aid dates, red if expired.
+- [ ] Run **Check Airtable** again: matches and codes are remembered, nothing
+      duplicates after a second sync.
+- [ ] An RBT or BCBA can't see the menu item; the URL sends them home.
+
 ## When something is wrong
 
 Note the page, what you did, what you expected and what you saw (a screenshot
@@ -115,6 +138,6 @@ helps). Don't paste real client names or MA IDs into messages; describe them
 
 ## Before publishing
 
-Publishing applies the 13 new columns and the new `guardian_access` table to
-the **production** database. Neither changes existing data, but take a
+Publishing applies the new learner columns and the `guardian_access`,
+`airtable_links` and `staff_roster` tables to the **production** database. Neither changes existing data, but take a
 database backup first.

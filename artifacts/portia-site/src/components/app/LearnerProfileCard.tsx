@@ -1,3 +1,4 @@
+import { format } from "date-fns";
 import { Link } from "wouter";
 import { AlertTriangle, CheckCircle2, Clock, Phone, Mail, Languages, ShieldCheck } from "lucide-react";
 import {
@@ -8,6 +9,13 @@ import {
 } from "@/lib/api";
 import { complianceDetail } from "@/lib/learnerCompliance";
 
+
+const CLIENT_STATUS_STYLES: Record<string, string> = {
+  active: "border-emerald-200 bg-emerald-50 text-emerald-800",
+  intake: "border-sky-200 bg-sky-50 text-sky-800",
+  on_hold: "border-amber-200 bg-amber-50 text-amber-800",
+  discharged: "border-slate-200 bg-slate-100 text-slate-600",
+};
 
 const STATUS_STYLES: Record<ComplianceStatus, string> = {
   ok: "border-emerald-200 bg-emerald-50 text-emerald-800",
@@ -36,6 +44,25 @@ export function LearnerProfileCard({
 
   return (
     <div className="mt-4 rounded-xl border border-border bg-slate-50/70 p-3 space-y-3" data-testid="card-learner-profile">
+      {(learner.clientStatus || learner.serviceSetting || learner.serviceStartDate || learner.transportationNeeded || learner.dietaryFormOnFile != null) && (
+        <div className="flex flex-wrap items-center gap-1.5 text-xs" data-testid="learner-operational-status">
+          {learner.clientStatus && (
+            <span className={`rounded-full border px-2 py-0.5 font-semibold capitalize ${CLIENT_STATUS_STYLES[learner.clientStatus] ?? "border-slate-200 bg-white text-slate-700"}`}>
+              {learner.clientStatus.replace("_", " ")}
+            </span>
+          )}
+          {learner.serviceSetting && <span className="rounded-full border border-border bg-white px-2 py-0.5 capitalize">{learner.serviceSetting}</span>}
+          {learner.serviceStartDate && (
+            <span className="rounded-full border border-border bg-white px-2 py-0.5">
+              Services since {format(new Date(`${learner.serviceStartDate}T00:00:00`), "MMM d, yyyy")}
+            </span>
+          )}
+          {learner.transportationNeeded && <span className="rounded-full border border-sky-200 bg-sky-50 text-sky-800 px-2 py-0.5">Needs transportation</span>}
+          {learner.dietaryFormOnFile === false && <span className="rounded-full border border-amber-200 bg-amber-50 text-amber-800 px-2 py-0.5">No dietary form on file</span>}
+          {learner.dietaryFormOnFile === true && <span className="rounded-full border border-border bg-white px-2 py-0.5">Dietary form on file</span>}
+          <span className="text-muted-foreground">· from Airtable</span>
+        </div>
+      )}
       <div className="grid gap-3 sm:grid-cols-2 text-sm">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Guardian</p>

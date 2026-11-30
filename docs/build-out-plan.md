@@ -117,3 +117,38 @@ notifications to parents, the mobile app.
 **Still needs the owner:** commit `attached_assets/` (three images) from the
 Replit workspace so the marketing site builds from GitHub. The six
 database-backed test files still need a `DATABASE_URL` to run.
+
+## 7. Airtable sync: done on `feature/airtable-sync`
+
+Admin-only page `/app/settings/airtable` (menu: Airtable Sync). Reads the
+ACCS OPERATIONS base and, on "Sync now", brings in:
+
+- **Clients** → learners: status (active / intake / on hold / discharged),
+  payer, service start date, setting, transportation and dietary-form flags,
+  latest completed CMDE and ITP / progress-review dates. Airtable only has
+  client codes, so each code is matched to a Portia learner once (with a
+  name-based suggestion), created as a new learner, or skipped. Matches are
+  remembered.
+- **Staff** → staff roster with role, status, hire date, background study,
+  CPR / first-aid expiry and training hours, shown on the sync page. Matched to
+  Portia accounts by email; people without an account get an Invite button.
+  Assigned staff and primary QSP on a client become BT assignments for RBTs who
+  have accounts (added, never removed).
+- **Authorizations** → service authorizations (auth number, dates, units).
+  Airtable has no billing code, so it is chosen once per authorization.
+- **Supervision log** → EIDBI supervision entries, once both people have
+  Portia accounts.
+
+Airtable stays the source: the sync never writes to Airtable and never deletes
+anything in Portia. Records are linked (`airtable_links`, migration
+`0025_airtable_sync.sql`) so repeated syncs update instead of duplicating.
+
+**Not synced:** the Schedule table (empty; Portia's scheduler is used
+instead), Referrals, Recruiting, Time Entries, Family & Transport Requests, and
+Documents / file attachments.
+
+**Setup:** an Airtable personal access token with `data.records:read` on the
+base, saved in Replit Secrets as `AIRTABLE_TOKEN`.
+
+**Watch out:** once synced, keep logging supervision in Airtable only; entries
+typed into Portia directly would be counted twice.

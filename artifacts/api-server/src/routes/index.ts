@@ -27,6 +27,7 @@ import billingWorksheetRouter from "./billingWorksheet";
 import staffHoursRouter from "./staffHours";
 import portalRouter from "./portal";
 import guardianAccessRouter from "./guardianAccess";
+import airtableSyncRouter from "./airtableSync";
 import authorizationNotificationsRouter from "./authorizationNotifications";
 import appointmentsRouter from "./appointments";
 import appointmentRemindersRouter from "./appointmentReminders";
@@ -71,6 +72,7 @@ router.use(itpImportsRouter);
 router.use(billingWorksheetRouter);
 router.use(staffHoursRouter);
 router.use(guardianAccessRouter);
+router.use(airtableSyncRouter);
 router.use(sessionNoteReportsRouter);
 
 export default router;

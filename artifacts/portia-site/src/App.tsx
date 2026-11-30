@@ -32,6 +32,7 @@ import ItpImportPage from '@/pages/app/ItpImportPage';
 import SessionNoteReportPage from '@/pages/app/SessionNoteReportPage';
 import BillingWorksheetPage from '@/pages/app/BillingWorksheetPage';
 import StaffHoursPage from '@/pages/app/StaffHoursPage';
+import AirtableSyncPage from '@/pages/app/AirtableSyncPage';
 import PortalHomePage from '@/pages/portal/PortalHomePage';
 import PortalLearnerPage from '@/pages/portal/PortalLearnerPage';
 import SchedulePage from '@/pages/app/SchedulePage';
@@ -417,6 +418,9 @@ function AppRouter() {
             </Route>
             <Route path="/app/reports/staff-hours">
               <RequireAuth><StaffHoursPage /></RequireAuth>
+            </Route>
+            <Route path="/app/settings/airtable">
+              <RequireAuth><AirtableSyncPage /></RequireAuth>
             </Route>
 
             {/* Family portal (guardians; no clinic membership required) */}

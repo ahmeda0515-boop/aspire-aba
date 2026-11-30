@@ -13,7 +13,7 @@ so other clinics can be licensed onto it.
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Required env: `DATABASE_URL` (Postgres), `PORT`, Clerk keys (`CLERK_SECRET_KEY` and a publishable key); optional `RESEND_API_KEY` for emails, `BOOTSTRAP_ADMIN_EMAIL` for the first admin
+- Required env: `DATABASE_URL` (Postgres), `PORT`, Clerk keys (`CLERK_SECRET_KEY` and a publishable key); optional `RESEND_API_KEY` for emails, `AIRTABLE_TOKEN` for the Airtable sync, `BOOTSTRAP_ADMIN_EMAIL` for the first admin
 
 ## Stack
 
@@ -136,6 +136,12 @@ Six API test files (email delivery, notifications, identity repository, ITP
 import concurrency, route composition) need `DATABASE_URL` and fail without
 it. Everything else runs with `pnpm --filter @workspace/api-server exec vitest run`
 and `pnpm run test:portia-site`.
+
+### Airtable sync
+
+`artifacts/api-server/src/lib/airtable/mapping.ts` references Airtable tables
+and fields by ID. If a field is deleted and recreated in Airtable, its ID
+changes and must be updated there. The sync only reads Airtable.
 
 ### Unused code
 

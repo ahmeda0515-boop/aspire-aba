@@ -18,3 +18,4 @@ export * from "./serviceAuthorizationUsage";
 export * from "./authorizationNotifications";
 export * from "./appointments";
 export * from "./guardianAccess";
+export * from "./airtable";

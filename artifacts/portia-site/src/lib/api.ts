@@ -257,6 +257,12 @@ export type LearnerProfile = {
   cmdeProvider: string | null;
   itpEffectiveDate: string | null;
   consentSignedDate: string | null;
+  /** Synced from Airtable; read-only in Portia. */
+  clientStatus?: "active" | "intake" | "on_hold" | "discharged" | null;
+  serviceStartDate?: string | null;
+  serviceSetting?: "center" | "home" | "community" | "hybrid" | null;
+  transportationNeeded?: boolean | null;
+  dietaryFormOnFile?: boolean | null;
 };
 
 export type Learner = {
@@ -438,6 +444,94 @@ export type EidbiTherapistDetail = {
   directSessions: EidbiDirectSession[];
   periodStart: string;
   periodEnd: string;
+};
+
+export type AirtableClientResolution =
+  | { type: "linked"; learnerId: number; learnerName: string; source: "saved" | "decision" }
+  | { type: "create"; name: string }
+  | { type: "ignored" }
+  | { type: "unmatched"; suggestedLearnerId: number | null };
+
+export type AirtableClientDecision =
+  | { action: "link"; learnerId: number }
+  | { action: "create"; name: string }
+  | { action: "ignore" };
+
+export type AirtableSyncDecisions = {
+  clients?: Record<string, AirtableClientDecision>;
+  authorizationCodes?: Record<string, string>;
+};
+
+export type AirtableSyncPlan = {
+  clients: {
+    airtableId: string;
+    code: string | null;
+    status: string | null;
+    payer: string | null;
+    startDate: string | null;
+    serviceSetting: string | null;
+    cmdeDate: string | null;
+    itpDate: string | null;
+    resolution: AirtableClientResolution;
+    assignTherapistIds: string[];
+  }[];
+  staff: {
+    airtableId: string;
+    name: string;
+    email: string | null;
+    role: string | null;
+    status: string | null;
+    memberUserId: string | null;
+    memberRole: string | null;
+    invitation: { role: "bcba" } | { role: "rbt"; btLevel: "1" | "2" } | null;
+  }[];
+  authorizations: {
+    airtableId: string;
+    authNumber: string | null;
+    clientCode: string | null;
+    startDate: string | null;
+    endDate: string | null;
+    unitsApproved: number | null;
+    serviceCode: string | null;
+    existingAuthorizationId: number | null;
+    blocked: "incomplete_in_airtable" | "client_not_matched" | "needs_service_code" | null;
+  }[];
+  conflicts: { learnersLinkedTwice: number[] };
+  summary: {
+    clients: { total: number; linked: number; toCreate: number; ignored: number; unmatched: number };
+    staff: { total: number; inPortia: number; canInvite: number };
+    authorizations: { total: number; ready: number; needsServiceCode: number; clientNotMatched: number; incomplete: number };
+    supervision: { total: number; ready: number; staffNotInPortia: number; incomplete: number };
+  };
+};
+
+export type AirtableSyncResult = {
+  learnersCreated: number;
+  learnersUpdated: number;
+  clientsIgnored: number;
+  assignmentsAdded: number;
+  staffSynced: number;
+  authorizationsCreated: number;
+  authorizationsUpdated: number;
+  supervisionCreated: number;
+  supervisionUpdated: number;
+  skipped: { clientsUnmatched: number; authorizations: number; supervision: number };
+};
+
+export type StaffRosterEntry = {
+  id: number;
+  name: string;
+  email: string | null;
+  role: string | null;
+  status: string | null;
+  hireDate: string | null;
+  backgroundStudyStatus: string | null;
+  backgroundStudyDate: string | null;
+  cprExpiresOn: string | null;
+  firstAidExpiresOn: string | null;
+  annualTrainingHours: string | null;
+  providesObservationDirection: boolean;
+  lastSyncedAt: string;
 };
 
 export type GuardianAccessGrant = {
@@ -973,6 +1067,16 @@ export const api = {
         method: "POST",
         body: JSON.stringify({ learnerId }),
       }),
+  },
+  airtable: {
+    status: () => request<{ configured: boolean; baseId: string | null; lastSyncedAt: string | null }>("/integrations/airtable"),
+    preview: (decisions: AirtableSyncDecisions) =>
+      request<{ plan: AirtableSyncPlan; learners: { id: number; name: string }[] }>("/integrations/airtable/preview", {
+        method: "POST", body: JSON.stringify({ decisions }),
+      }),
+    sync: (decisions: AirtableSyncDecisions) =>
+      request<{ result: AirtableSyncResult }>("/integrations/airtable/sync", { method: "POST", body: JSON.stringify({ decisions }) }),
+    roster: () => request<{ roster: StaffRosterEntry[] }>("/staff-roster"),
   },
   portal: {
     me: () => request<{ learners: PortalLearnerLink[] }>("/portal/me"),
