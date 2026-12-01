@@ -125,10 +125,11 @@ part of the codegen script.
 
 ### Marketing images
 
-`attached_assets/` (`portia-logo.png`, `generated_images/data_vis.png`,
-`generated_images/therapy_session.png`) is imported by the marketing pages and
-the promo video via `@assets`. It exists in the Replit workspace but not in the
-GitHub copy, so a fresh clone cannot build `portia-site` until it is committed.
+`attached_assets/portia-logo.png` and `attached_assets/generated_images/`
+(`data_vis.png`, `therapy_session.png`) are imported via `@assets` by the
+marketing pages and the promo video. Only these files are committed; the other
+files in the Replit workspace's `attached_assets/` are screenshots and
+documents that may contain client information and must stay out of git.
 
 ### Tests that need a database
 

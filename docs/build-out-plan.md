@@ -114,9 +114,9 @@ notifications to parents, the mobile app.
 - Codegen fixes up Orval's zod 4 `uuid()` output automatically.
 - `replit.md` describes the product, repo layout, roles, and the gotchas above.
 
-**Still needs the owner:** commit `attached_assets/` (three images) from the
-Replit workspace so the marketing site builds from GitHub. The six
-database-backed test files still need a `DATABASE_URL` to run.
+The three marketing images are now committed, so the web app's production
+build passes from a fresh clone. The six database-backed test files still need
+a `DATABASE_URL` to run.
 
 ## 7. Airtable sync: done on `feature/airtable-sync`
 
