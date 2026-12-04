@@ -15,6 +15,9 @@ import NotFound from '@/pages/not-found';
 import Home from '@/pages/Home';
 import Features from '@/pages/Features';
 import About from '@/pages/About';
+import PrivacyPage from '@/pages/legal/privacy';
+import TermsPage from '@/pages/legal/terms';
+import HipaaPage from '@/pages/legal/hipaa';
 
 // App pages
 import HomePage from '@/pages/app/HomePage';
@@ -312,6 +315,17 @@ function AppRouter() {
             </Route>
             <Route path="/about">
               <MarketingLayout><About /></MarketingLayout>
+            </Route>
+
+            {/* Legal */}
+            <Route path="/privacy">
+              <MarketingLayout><PrivacyPage /></MarketingLayout>
+            </Route>
+            <Route path="/terms">
+              <MarketingLayout><TermsPage /></MarketingLayout>
+            </Route>
+            <Route path="/hipaa">
+              <MarketingLayout><HipaaPage /></MarketingLayout>
             </Route>
 
             {/* Legacy /login redirect */}
